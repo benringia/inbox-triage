@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { LLMProvider } from '../llm/types.ts';
 import { clearPending, savePending } from '../store/pending.ts';
 import { logRun, prepareLog } from '../store/runLog.ts';
+import type { SaveRun } from '../store/supabase.ts';
 import type { Email } from '../triage/schema.ts';
 import { heldRun, triageEmail, type TriageRun } from '../triage/triage.ts';
 import { createDailyCap } from './dailyCap.ts';
@@ -25,6 +26,8 @@ export interface AppOptions {
   dailyCap: number;
   dataDir: string;
   minConfidence?: number;
+  /** Copies a logged run to the database. */
+  save?: SaveRun;
   now?: () => Date;
   sleep?: (ms: number) => Promise<void>;
 }
@@ -101,6 +104,8 @@ export function createApp(options: AppOptions): Server {
     await logRun(run, dataDir);
     // The run is saved, so a failed cleanup must not turn into an error for the caller.
     await clearPending(email.id, dataDir).catch((err: Error) => console.error(`could not clear pending: ${err.message}`));
+    // Not awaited: the run is already logged, and a slow database must not slow the caller.
+    options.save?.(run).catch((err: Error) => console.error(`could not copy to database, run npm run sync: ${err.message}`));
     send(res, allowed ? 200 : 202, run);
   };
 

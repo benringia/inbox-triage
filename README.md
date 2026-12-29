@@ -83,6 +83,15 @@ as `needs_review`.
 
 Do not call this from a browser form: the secret would be visible. Put n8n or your own server in between.
 
+## Database (optional)
+
+1. Create a free project at supabase.com.
+2. Paste [supabase/schema.sql](supabase/schema.sql) into its SQL editor and run it.
+3. Put `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (`sb_secret_...`) in `.env`.
+4. `npm run sync` sends the runs logged so far. The webhook copies new ones itself.
+
+The JSONL log stays the main record, so the bot keeps working if the database is down or paused.
+
 ## Evals
 
 `npm run eval` prints pass/fail per email, accuracy per field and per category, tokens, cost and average time, and
@@ -99,7 +108,8 @@ To compare models, run the eval once per provider and put the numbers side by si
 src/llm/          one interface for every model: ollama, gemini, groq, anthropic, mock
 src/triage/       schema, prompt, triage with retries, decide step
 src/server/       webhook and daily cap
-src/store/        run log
+src/store/        run log, pending messages, database copy
+supabase/         database schema
 src/cli.ts        triage the messages in a file or folder
 evals/            labeled dataset, scoring, eval runner
 tests/            node:test, no network needed

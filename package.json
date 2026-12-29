@@ -8,6 +8,7 @@
     "triage": "tsx src/cli.ts",
     "eval": "tsx evals/run.ts",
     "serve": "tsx src/server/index.ts",
+    "sync": "tsx src/store/syncCli.ts",
     "test": "tsx --test \"tests/**/*.test.ts\"",
     "typecheck": "tsc"
   },

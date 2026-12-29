@@ -1,4 +1,6 @@
 import { createProvider } from '../llm/index.ts';
+import { saverFromEnv } from '../store/supabase.ts';
+import { syncRuns } from '../store/sync.ts';
 import { createApp } from './app.ts';
 import { recoverPending } from './recover.ts';
 
@@ -33,6 +35,7 @@ if (!(minConfidence >= 0 && minConfidence <= 1)) {
   process.exit(1);
 }
 const provider = createProvider();
+const save = saverFromEnv();
 
 const dataDir = 'data/runs';
 const startedAt = new Date().toISOString();
@@ -43,10 +46,15 @@ createApp({
   dailyCap,
   dataDir,
   minConfidence,
+  save,
 }).listen(port, host, () => {
   console.log(`Webhook on http://${host}:${port}/webhook/message with ${provider.name} (${provider.model}), cap ${dailyCap} a day`);
   // Only once the port is ours: a second copy started by mistake must not touch the first one's messages.
   recoverPending(provider, dataDir, startedAt)
     .then((count) => count && console.log(`Held ${count} unfinished message(s) from before the restart: see the run log.`))
-    .catch((err: Error) => console.error(`could not recover pending messages: ${err.message}`));
+    .catch((err: Error) => console.error(`could not recover pending messages: ${err.message}`))
+    // Catches up anything the database missed, including what was just recovered.
+    .then(() => save && syncRuns(dataDir, save))
+    .then((result) => result && console.log(`Database: added ${result.added}, failed ${result.failed}`))
+    .catch((err: Error) => console.error(`could not sync to the database: ${err.message}`));
 });
