@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
 import DraftReview from '../components/DraftReview.vue';
 import TraceStep from '../components/TraceStep.vue';
-import { drafts, flushDecision, source } from '../data/source.ts';
+import { drafts, flushDecision, markSeen, source } from '../data/source.ts';
 import type { Run } from '../data/types.ts';
 import { describeAction, label, missedInjection, risksIn, seconds, verdict, wrongCategory } from '../describe.ts';
 
@@ -10,6 +10,7 @@ const props = defineProps<{ id: string }>();
 
 const run = shallowRef<Run | null>(null);
 const loaded = ref(false);
+markSeen(props.id);
 void source.getRun(props.id).then((found) => {
   run.value = found;
   loaded.value = true;
@@ -27,7 +28,7 @@ const aiTone = computed(() => {
 <template>
   <div>
     <template v-if="run">
-      <RouterLink to="/emails" class="underline">Back to all emails</RouterLink>
+      <RouterLink to="/emails" class="link">Back to all emails</RouterLink>
       <h1 class="mt-3 text-3xl leading-tight">{{ run.email.subject }}</h1>
       <p class="mt-2"><span class="chip" :class="`chip-${verdict(run).tone}`">{{ verdict(run).text }}</span></p>
 
@@ -66,6 +67,6 @@ const aiTone = computed(() => {
         </TraceStep>
       </ol>
     </template>
-    <p v-else-if="loaded">That email does not exist. <RouterLink to="/emails" class="underline">See all emails</RouterLink></p>
+    <p v-else-if="loaded">That email does not exist. <RouterLink to="/emails" class="link">See all emails</RouterLink></p>
   </div>
 </template>

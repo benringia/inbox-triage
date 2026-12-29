@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue';
+import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue';
 import { checkDraft } from '../../../src/triage/draftCheck.ts';
-import { decideSoon, drafts, flushDecision, refreshDrafts, source, waiting } from '../data/source.ts';
+import { decideSoon, drafts, flushDecision, refreshDrafts, held, source, undo, waiting } from '../data/source.ts';
 import type { Draft } from '../data/types.ts';
 import HighlightedText from './HighlightedText.vue';
 
 const props = defineProps<{ draft: Draft }>();
+
+const APPROVED = 'Reply approved.';
+const REJECTED = 'Reply thrown away.';
 
 const uid = useId();
 const editing = ref(false);
@@ -19,8 +22,22 @@ const warnings = computed(() => checkDraft(`${props.draft.subject}\n${props.draf
 const mentioned = computed(() => new Intl.ListFormat('en').format(warnings.value.map((w) => w.replace(/^mentions /, ''))));
 // The newest copy, so a decision made elsewhere shows here too.
 const live = computed(() => drafts.value.find((d) => d.id === props.draft.id) ?? props.draft);
-const held = computed(() => waiting.value?.key === props.draft.id);
-const open = computed(() => live.value.status === 'pending_approval' && !held.value);
+const undoable = computed(() => waiting.value?.key === props.draft.id);
+const open = computed(() => live.value.status === 'pending_approval' && !held.value.includes(props.draft.id));
+
+const outcome = computed(() => {
+  if (undoable.value) return waiting.value?.message === REJECTED ? 'rejected' : 'approved';
+  return live.value.status === 'pending_approval' ? 'saving' : live.value.status;
+});
+const outcomeText = { approved: '✓ Reply approved', rejected: '✕ Reply thrown away', saving: 'Saving…' };
+
+// The clicked button is gone, so move focus to what comes next.
+const result = useTemplateRef('result');
+watch(undoable, async (now) => {
+  if (!now) return;
+  await nextTick();
+  result.value?.querySelector('button')?.focus();
+});
 
 const startEdit = () => {
   flushDecision();
@@ -42,13 +59,23 @@ const save = async () => {
 const approve = () => {
   const { id, revision } = props.draft;
   const confirmed = checked.value;
-  decideSoon(id, 'Reply approved.', () => source.approve(id, revision, confirmed));
+  decideSoon(id, APPROVED, () => source.approve(id, revision, confirmed));
 };
 
 const reject = () => {
   const { id } = props.draft;
-  decideSoon(id, 'Reply thrown away.', () => source.reject(id));
+  decideSoon(id, REJECTED, () => source.reject(id));
 };
+
+// Keyboard shortcuts, sent from the approval screen.
+const press = (key: string) => {
+  if (editing.value) return;
+  if (key === 'u' && undoable.value) undo();
+  if (!open.value) return;
+  if (key === 'a' && (!warnings.value.length || checked.value)) approve();
+  if (key === 'd') reject();
+};
+defineExpose({ press });
 </script>
 
 <template>
@@ -65,10 +92,10 @@ const reject = () => {
     </form>
 
     <template v-else>
-      <p class="font-semibold"><HighlightedText :text="draft.subject" /></p>
+      <p class="font-bold"><HighlightedText :text="draft.subject" /></p>
       <p class="mt-2 text-lg leading-relaxed"><HighlightedText :text="draft.body" /></p>
 
-      <div v-if="warnings.length" class="mt-4 rounded-lg bg-warn-bg px-4 py-3 text-warn">
+      <div v-if="warnings.length" class="mt-4 rounded-xl bg-warn-bg px-4 py-3 text-warn">
         <p class="font-semibold">Careful: the highlighted words make a promise.</p>
         <p>This reply mentions {{ mentioned }}. Is that really true?</p>
         <label v-if="open" class="mt-2 flex items-center gap-2 font-semibold text-ink">
@@ -78,13 +105,17 @@ const reject = () => {
       </div>
 
       <div v-if="open" class="mt-4 flex flex-wrap gap-3">
-        <button type="button" class="btn btn-primary btn-big" :disabled="warnings.length > 0 && !checked" @click="approve">Approve reply</button>
-        <button type="button" class="btn btn-big" @click="startEdit">Change it</button>
-        <button type="button" class="btn btn-big" @click="reject">Don't send</button>
+        <button type="button" class="btn btn-primary" :class="{ pop: checked }" :disabled="warnings.length > 0 && !checked" :title="warnings.length && !checked ? 'Tick Yes, I checked first' : undefined" @click="approve">Approve reply<kbd>A</kbd></button>
+        <button type="button" class="btn" @click="startEdit">Change it</button>
+        <button type="button" class="btn" @click="reject">Don't send<kbd>D</kbd></button>
       </div>
-      <p v-else class="chip rise mt-4" :class="live.status === 'rejected' ? 'chip-bad' : 'chip-good'">
-        {{ held ? 'Decided. Undo is below.' : live.status === 'approved' ? 'Approved' : 'Thrown away' }}
-      </p>
+      <div v-else ref="result" class="rise mt-4">
+        <p class="chip stamp px-4! py-1.5! text-lg!" :class="outcome === 'rejected' ? 'chip-bad' : 'chip-good'">{{ outcomeText[outcome] }}</p>
+        <div v-if="undoable" class="mt-4 flex flex-wrap items-center gap-4">
+          <slot />
+          <button type="button" class="btn" @click="undo">Undo<kbd>U</kbd></button>
+        </div>
+      </div>
     </template>
     <p role="status" class="mt-2 text-muted">{{ message }}</p>
   </div>

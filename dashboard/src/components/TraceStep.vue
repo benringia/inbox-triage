@@ -3,7 +3,7 @@ import type { Tone } from '../describe.ts';
 
 defineProps<{ step: number; title: string; tone?: Tone }>();
 
-const DOTS: Record<Tone, string> = { good: 'bg-ink', warn: 'bg-warn', bad: 'bg-bad' };
+const DOTS: Record<Tone, string> = { good: 'bg-brand', warn: 'bg-warn', bad: 'bg-bad' };
 const BOXES: Record<Tone, string> = { good: 'border-line', warn: 'border-warn', bad: 'border-bad' };
 </script>
 
@@ -14,7 +14,7 @@ const BOXES: Record<Tone, string> = { good: 'border-line', warn: 'border-warn', 
     </span>
     <span aria-hidden="true" class="absolute bottom-0 left-[15px] top-9 w-0.5 bg-line" />
     <h2 class="pt-1 text-lg leading-tight">{{ title }}</h2>
-    <div class="card" :class="BOXES[tone ?? 'good']">
+    <div class="panel p-5 transition-shadow hover:shadow-md" :class="BOXES[tone ?? 'good']">
       <slot />
     </div>
   </li>

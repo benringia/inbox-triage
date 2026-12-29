@@ -1,65 +1,93 @@
 @import 'tailwindcss';
 
+/* Cobalt glaze on porcelain, with a deep ink-blue rail. Yellow is kept for one job: marking promises. */
 @theme {
-  --color-ink: #14181f;
-  --color-muted: #586172;
-  --color-line: #d5dae2;
-  --color-page: #f3f5f8;
-  --color-brand: #1d4f8f;
-  --color-good: #17663a;
-  --color-good-bg: #e8f5ee;
-  --color-warn: #8a5200;
-  --color-warn-bg: #fff3da;
-  --color-bad: #b3261e;
-  --color-bad-bg: #fdeceb;
-  --color-mark: #ffe58a;
-  --font-sans: 'Source Sans 3 Variable', system-ui, sans-serif;
-  --font-display: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --color-ink: #171a35;
+  --color-muted: #5b607c;
+  --color-line: #e3e4ee;
+  --color-page: #f5f5fa;
+  --color-rail: #161a3d;
+  --color-brand: #2b45d4;
+  --color-brand-soft: #eceefd;
+  --color-good: #0f6b4a;
+  --color-good-bg: #e3f5ee;
+  --color-warn: #8a4f00;
+  --color-warn-bg: #fff2d6;
+  --color-bad: #b4232f;
+  --color-bad-bg: #fdeaec;
+  --color-mark: #ffe270;
+  --font-sans: 'Schibsted Grotesk Variable', system-ui, sans-serif;
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 @layer base {
-  body { @apply bg-page text-ink text-base; }
-  h1, h2, h3 { @apply font-display font-bold; }
-  :focus-visible { outline: 3px solid #2a6fd1; outline-offset: 2px; }
-  mark { @apply bg-mark text-ink px-0.5; box-decoration-break: clone; }
-  button:not(:disabled) { cursor: pointer; }
+  body { @apply bg-page text-ink text-base antialiased; }
+  h1, h2, h3 { @apply font-bold tracking-tight; }
+  :focus-visible { outline: 3px solid #6d83f2; outline-offset: 2px; }
+  mark {
+    @apply text-ink rounded-sm px-0.5;
+    background: linear-gradient(var(--color-mark), var(--color-mark)) no-repeat left / 100% 100%;
+    box-decoration-break: clone;
+    animation: sweep 600ms var(--ease-out-soft) 500ms backwards;
+  }
+  button:not(:disabled), summary, input[type='checkbox'], label:has(input[type='checkbox']) { cursor: pointer; }
+  input[type='checkbox'] { accent-color: var(--color-brand); }
+  kbd { @apply ml-2 rounded border border-current/30 px-1.5 text-xs font-semibold opacity-70; font-family: inherit; }
 }
 
 @layer components {
-  .card { @apply rounded-xl border border-line bg-white p-5; }
-  .lift { @apply transition duration-200 hover:-translate-y-0.5 hover:shadow-lg; }
-  .btn { @apply rounded-lg border-[1.5px] border-ink bg-white px-4 py-2 font-semibold transition enabled:active:scale-95 disabled:opacity-45; }
-  .btn-primary { @apply border-brand bg-brand text-white enabled:hover:brightness-110; }
-  .btn-big { @apply px-6 py-3 text-lg; }
-  /* The one thing to do first: biggest, glowing, and it pulses a few times to catch the eye. */
-  .btn-hero { @apply px-9 py-4 text-xl font-bold shadow-xl shadow-brand/40; animation: pulse-ring 1.6s ease-out 0.6s 3; }
-  .field { @apply w-full rounded-lg border-[1.5px] border-line bg-white px-3 py-2; }
-  .chip { @apply inline-block rounded-full px-3 py-0.5 text-sm font-semibold; }
+  .panel { @apply rounded-2xl border border-line bg-white; }
+  .btn { @apply inline-flex items-center justify-center rounded-xl border border-line bg-white px-4 py-2.5 font-semibold transition duration-150 disabled:opacity-40; }
+  .btn-primary { @apply border-brand bg-brand text-white; }
+  .btn-hero { @apply px-8 py-4 text-lg shadow-lg shadow-brand/35; animation: pulse-ring 1.6s ease-out 0.6s 3; }
+  .field { @apply w-full rounded-xl border border-line bg-white px-3 py-2.5 transition focus:border-brand; }
+  .chip { @apply inline-block rounded-md px-2.5 py-0.5 text-sm font-semibold; }
   .chip-good { @apply bg-good-bg text-good; }
   .chip-warn { @apply bg-warn-bg text-warn; }
   .chip-bad { @apply bg-bad-bg text-bad; }
+  .avatar { @apply grid size-10 shrink-0 place-items-center rounded-full text-sm font-bold; }
 }
 
+/* Hover and press. Unlayered, so these beat the utility classes. */
+@media (hover: hover) {
+  .btn:enabled:hover, a.btn:hover { transform: translateY(-2px); border-color: var(--color-brand); box-shadow: 0 8px 18px rgb(23 26 53 / 0.12); }
+  .btn-primary:enabled:hover, a.btn-primary:hover { box-shadow: 0 12px 24px rgb(43 69 212 / 0.4); filter: brightness(1.08); }
+  .link:hover { text-decoration-thickness: 3px; }
+}
+.btn:enabled:active, a.btn:active { transform: scale(0.97); }
+.btn:disabled { cursor: not-allowed; }
+/* No keyboard to hint at on touch screens. */
+@media (hover: none) { kbd { display: none; } }
+.link { @apply font-semibold text-brand underline underline-offset-4; }
+
 /* Motion: each one shows something changing. */
-.page-enter-active, .page-leave-active { transition: opacity 180ms, transform 180ms; }
-.page-enter-from { opacity: 0; transform: translateY(8px); }
+.page-enter-active, .page-leave-active { transition: opacity 160ms, transform 220ms var(--ease-out-soft); }
+.page-enter-from { opacity: 0; transform: translateY(10px); }
 .page-leave-to { opacity: 0; }
 
-.card-enter-active, .card-leave-active { transition: opacity 260ms, transform 260ms cubic-bezier(0.2, 0.7, 0.3, 1); }
-.card-enter-from { opacity: 0; transform: translateX(40px); }
-.card-leave-to { opacity: 0; transform: translateX(-60px) rotate(-1.5deg); }
+/* The next email: an approved one leaves to the right, a thrown-away one drops, anything else just swaps. */
+:is(.swap, .sent, .binned)-enter-active { transition: opacity 280ms, transform 320ms var(--ease-out-soft); }
+:is(.swap, .sent, .binned)-leave-active { transition: opacity 220ms, transform 220ms ease-in; }
+:is(.swap, .sent, .binned)-enter-from { opacity: 0; transform: translateY(18px); }
+.swap-leave-to { opacity: 0; transform: translateY(-10px); }
+.sent-leave-to { opacity: 0; transform: translateX(120px); }
+.binned-leave-to { opacity: 0; transform: translateY(60px) scale(0.94) rotate(-2deg); }
 
-.toast-enter-active, .toast-leave-active { transition: opacity 220ms, transform 220ms; }
-.toast-enter-from, .toast-leave-to { opacity: 0; transform: translateY(16px); }
+.list-enter-active, .list-leave-active, .list-move { transition: opacity 220ms, transform 260ms var(--ease-out-soft); }
+.list-enter-from, .list-leave-to { opacity: 0; transform: translateX(-12px); }
+.list-leave-active { position: absolute; width: 100%; }
 
-.rise { animation: rise 420ms cubic-bezier(0.2, 0.7, 0.3, 1) backwards; animation-delay: calc(var(--i, 0) * 140ms); }
-.grow { animation: grow 900ms cubic-bezier(0.2, 0.7, 0.3, 1) backwards; transform-origin: left; }
-.countdown { animation: shrink 6s linear forwards; transform-origin: left; }
+.rise { animation: rise 460ms var(--ease-out-soft) backwards; animation-delay: calc(var(--i, 0) * 80ms); }
+.grow { animation: grow 900ms var(--ease-out-soft) backwards; transform-origin: left; }
+.pop { animation: pop 340ms ease-out; }
+.stamp { animation: stamp 420ms var(--ease-out-soft); }
 
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
 @keyframes grow { from { transform: scaleX(0); } }
-@keyframes shrink { to { transform: scaleX(0); } }
-@keyframes pulse-ring { from { outline: 0 solid rgb(29 79 143 / 0.6); } to { outline: 16px solid rgb(29 79 143 / 0); } }
+@keyframes pop { 50% { transform: scale(1.06); } }
+@keyframes stamp { from { opacity: 0; transform: scale(1.6) rotate(-8deg); } }
+@keyframes sweep { from { background-size: 0 100%; } }
+@keyframes pulse-ring { from { outline: 0 solid rgb(43 69 212 / 0.55); } to { outline: 16px solid rgb(43 69 212 / 0); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

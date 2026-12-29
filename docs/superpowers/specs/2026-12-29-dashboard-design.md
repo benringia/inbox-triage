@@ -12,8 +12,8 @@ Portfolio reviewers can click through the bot's work from a link. The owner can 
 
 ## Behaviour
 - `dashboard/`: Vue 3, Vite, Tailwind, TypeScript, Vue Router.
-- Screens in plain words (changed after first use: "Runs / Approvals / Scores" was confusing): Start here, To approve
-  (one reply at a time, 6 s undo), All emails, Report card.
+- Screens in plain words (changed after first use: "Runs / Approvals / Scores" was confusing): a welcome page behind the logo, To approve
+  (one reply at a time; a decided email stays with Undo until "Next email"), All emails, Report card. Look: app shell with side menu, queue beside the reply, keyboard shortcuts, one font (Schibsted Grotesk).
 - One data interface. Demo source: made-up emails with real `qwen3:4b` output, mistakes included; decisions reset on
   reload. Live source comes second.
 - Keyboard usable, works on a phone, no real customer data in the build.

@@ -9,7 +9,7 @@ import ScoresView from './views/ScoresView.vue';
 export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
-    { path: '/', component: HomeView, meta: { title: 'Start here' } },
+    { path: '/', component: HomeView, meta: { title: 'Welcome' } },
     { path: '/approve', component: ApprovalsView, meta: { title: 'To approve' } },
     { path: '/emails', component: EmailsView, meta: { title: 'All emails' } },
     { path: '/emails/:id', component: EmailView, props: true, meta: { title: 'One email' } },

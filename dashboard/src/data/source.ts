@@ -15,10 +15,13 @@ export const refreshDrafts = async () => {
 /** The decision that can still be undone, and the last message to announce. */
 export const waiting = shallowRef<Waiting | null>(null);
 export const notice = ref('');
+/** Drafts to keep out of sight: waiting with Undo, or still being saved. */
+export const held = shallowRef<string[]>([]);
 
-const deferred = createDeferred(6000, (item) => {
+const deferred = createDeferred((item, keys) => {
+  if (item && item !== waiting.value) notice.value = item.message;
   waiting.value = item;
-  if (item) notice.value = item.message;
+  held.value = keys;
 });
 
 export const decideSoon = (draftId: string, message: string, decide: () => Promise<Decision>) =>
@@ -26,7 +29,7 @@ export const decideSoon = (draftId: string, message: string, decide: () => Promi
     key: draftId,
     message,
     commit: () =>
-      void decide().then(async (result) => {
+      decide().then(async (result) => {
         if (!result.ok) notice.value = 'That reply had already changed, so nothing was done.';
         await refreshDrafts();
       }),
@@ -39,9 +42,15 @@ export const undo = () => {
 
 export const flushDecision = deferred.flush;
 
-/** Drafts still to decide, not counting one that is inside its undo window. */
+/** Drafts still to decide, not counting held ones. */
 export const toApprove = computed(() =>
-  drafts.value.filter((d) => d.status === 'pending_approval' && d.id !== waiting.value?.key),
+  drafts.value.filter((d) => d.status === 'pending_approval' && !held.value.includes(d.id)),
 );
+
+/** Emails looked at since the page loaded. They lose their NEW label. */
+export const seen = ref<string[]>([]);
+export const markSeen = (id: string) => {
+  if (!seen.value.includes(id)) seen.value = [...seen.value, id];
+};
 
 void refreshDrafts();
