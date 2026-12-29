@@ -65,7 +65,7 @@ Run `npm test` and `npm run typecheck` before calling any change done.
    triage, logs, returns the run. Add a shared-secret header and a daily request cap.
    Messages are saved to `data/runs/pending/` until logged. Known gaps: a retried request is not deduplicated;
    a damaged count file reports "cap reached"; `</email` variants and the repair prompt are not filtered; one message can cost 6 calls.
-2. BUILT, not yet run against a real project: tables for contacts, tasks, drafts (with approve/reject) and runs. Keep the JSONL log as a fallback.
+2. DONE and verified on the hosted project (schema in `supabase/migrations/`, apply with `supabase db push`): tables for contacts, tasks, drafts (with approve/reject) and runs. Keep the JSONL log as a fallback.
 3. Endpoints for the approval queue: list pending drafts, approve, edit, reject.
 4. Tests for each, with the mock provider.
 Then milestone 3 is the dashboard (Vue 3 + Tailwind): runs list, run detail, approval queue,

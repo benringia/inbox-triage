@@ -86,7 +86,7 @@ Do not call this from a browser form: the secret would be visible. Put n8n or yo
 ## Database (optional)
 
 1. Create a free project at supabase.com.
-2. Paste [supabase/schema.sql](supabase/schema.sql) into its SQL editor and run it.
+2. `npx supabase login`, `npx supabase link --project-ref <ref>`, then `npx supabase db push`.
 3. Put `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (`sb_secret_...`) in `.env`.
 4. `npm run sync` sends the runs logged so far. The webhook copies new ones itself.
 

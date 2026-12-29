@@ -1,4 +1,4 @@
--- Inbox Triage storage. Paste into the Supabase SQL editor and run once. Safe to run again.
+-- Inbox Triage storage. Applied with: npx supabase db push
 -- Only the server (secret key, role service_role) can read or write any of this.
 
 create table if not exists public.runs (
