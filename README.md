@@ -89,6 +89,25 @@ as `needs_review`.
 
 Do not call this from a browser form: the secret would be visible. Put n8n or your own server in between.
 
+## n8n and the daily summary
+
+`GET /summary` (same `X-Webhook-Secret`) counts the last 24 hours and returns the numbers and a ready message, with no
+names or email text. Two n8n workflows in `n8n/` use it:
+
+- `contact-form.json`: a contact form in n8n that sends each message to the webhook.
+- `daily-summary.json`: posts the message to Discord at 9:00 every day.
+
+1. Start the bot (`npm run serve`), then in another terminal `npx -y n8n@1.123.113` and open http://localhost:5678.
+   The 1.x line runs on Node 20 and 22; n8n 2 needs Node 24.
+2. For each file: new workflow, the `...` menu, Import from File.
+3. In the HTTP Request node, make a **Header Auth** credential: name `X-Webhook-Secret`, value your `WEBHOOK_SECRET`.
+4. In Discord: channel settings, Integrations, Webhooks, copy the link. In the Discord node, make a **Discord
+   Webhook** credential with it.
+5. Switch both workflows to Active. The form is at http://localhost:5678/form/kiln-and-tide-contact.
+
+The secret and the Discord link stay in n8n, never in the files. The summary only goes out while the computer, the bot
+and n8n are running.
+
 ## Approval queue
 
 Needs the database and `APPROVAL_SECRET`. Send it as `X-Approval-Secret`.
@@ -155,7 +174,8 @@ To compare models, run the eval once per provider and put the numbers side by si
 ```
 src/llm/          one interface for every model: ollama, gemini, groq, anthropic, mock
 src/triage/       schema, prompt, triage with retries, decide step
-src/server/       webhook and daily cap
+src/server/       webhook, daily cap, summary
+n8n/              contact form and daily summary workflows
 src/store/        run log, pending messages, database copy
 supabase/         database schema
 src/cli.ts        triage the messages in a file or folder

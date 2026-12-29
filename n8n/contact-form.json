@@ -1,0 +1,48 @@
+{
+  "id": "inboxContactForm",
+  "name": "Inbox Triage: contact form",
+  "nodes": [
+    {
+      "id": "a1000000-0000-4000-8000-000000000001",
+      "name": "Contact form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [0, 0],
+      "webhookId": "kiln-and-tide-contact",
+      "parameters": {
+        "formTitle": "Contact Kiln & Tide",
+        "formDescription": "Send us a message and we will write back.",
+        "formFields": {
+          "values": [
+            { "fieldLabel": "Name" },
+            { "fieldLabel": "Email", "fieldType": "email", "requiredField": true },
+            { "fieldLabel": "Subject" },
+            { "fieldLabel": "Message", "fieldType": "textarea", "requiredField": true }
+          ]
+        },
+        "options": { "path": "kiln-and-tide-contact" }
+      }
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000002",
+      "name": "Send to Inbox Triage",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [260, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8787/webhook/message",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ from: { name: ($json.Name || '').replace(/[\\r\\n]+/g, ' '), email: $json.Email }, subject: ($json.Subject || '').replace(/[\\r\\n]+/g, ' '), body: $json.Message }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Contact form": { "main": [[{ "node": "Send to Inbox Triage", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" }
+}

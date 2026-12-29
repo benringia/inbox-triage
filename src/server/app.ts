@@ -12,6 +12,7 @@ import { handleApi, type Dashboard } from './api.ts';
 import { createDailyCap } from './dailyCap.ts';
 import { handleDrafts } from './drafts.ts';
 import { hasSecret, readJson, send } from './httpUtil.ts';
+import { readRuns, summarize } from './summary.ts';
 
 // Postgres cannot store NUL, so a message holding one could never be copied to the database.
 const text = z.string().transform((value) => value.replaceAll('\u0000', ''));
@@ -64,6 +65,12 @@ export function createApp(options: AppOptions): Server {
         console.error(`dashboard request failed: ${err.message}`);
         if (!res.headersSent) send(res, 502, { error: 'database unavailable, please retry' });
       });
+    }
+    if (path === '/summary') {
+      if (req.method !== 'GET') return send(res, 405, { error: 'use GET' });
+      if (!hasSecret(req, 'x-webhook-secret', options.secret)) return send(res, 401, { error: 'wrong or missing secret' });
+      const at = now();
+      return send(res, 200, summarize(await readRuns(dataDir, at), at));
     }
     if (path !== '/webhook/message') return send(res, 404, { error: 'not found' });
     if (req.method !== 'POST') return send(res, 405, { error: 'use POST' });
