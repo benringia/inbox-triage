@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { decideActions } from '../src/triage/decide.ts';
-import { checkDraft } from '../src/triage/draftCheck.ts';
+import { checkDraft, findRisks } from '../src/triage/draftCheck.ts';
 import type { Triage } from '../src/triage/schema.ts';
 
 test('promises about money are named', () => {
@@ -40,4 +40,12 @@ test('the warnings travel with the draft to the approver', () => {
   const email = { id: 'x', from: { email: 'a@b.com' }, subject: 's', body: 'b', receivedAt: '2026-12-29T10:00:00Z' };
   const draft = decideActions(email, triage).find((a) => a.type === 'draft_reply');
   assert.deepEqual(draft?.type === 'draft_reply' && draft.warnings, ['mentions a discount']);
+});
+
+test('findRisks gives the exact words to highlight, in order, without overlaps', () => {
+  const body = 'Your 50% trade discount is already approved. A full refund of $500, shipping free.';
+  const spans = findRisks(body);
+  assert.deepEqual(spans.map((s) => body.slice(s.start, s.end)), ['50%', 'discount', 'approved', 'refund', '$500', 'free']);
+  assert.ok(spans.every((s, i) => i === 0 || spans[i - 1].end <= s.start));
+  assert.deepEqual(findRisks('Feel free to reply.'), []);
 });

@@ -105,6 +105,18 @@ Nothing is sent: approving records the decision. A `409` means the draft changed
 
 The JSONL log stays the main record, so the bot keeps working if the database is down or paused.
 
+## Dashboard
+
+A demo of the screens on made-up emails, with real `qwen3:4b` output. No server or keys needed.
+
+```
+cd dashboard
+npm install
+npm run dev
+```
+
+`npm run demo-data` rebuilds the demo data from the latest full eval runs (`mock` and `ollama`).
+
 ## Evals
 
 `npm run eval` prints pass/fail per email, accuracy per field and per category, tokens, cost and average time, and

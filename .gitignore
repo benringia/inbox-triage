@@ -3,3 +3,4 @@ node_modules/
 data/runs/
 evals/results/*.json
 CLAUDE.local.md
+dist/

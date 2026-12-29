@@ -22,6 +22,9 @@ Read PLAN.md for the full plan and README.md for setup. This file is the short v
 - Ollama requests send `reasoning_effort: 'none'`: with thinking on, `qwen3` used the whole token limit and returned
   nothing. Model used: `LLM_PROVIDER=ollama`, `LLM_MODEL=qwen3:4b` (the code default is still `qwen3:8b`).
 
+- Latest full run, all 36 cases: `qwen3:4b` 67% (24/36), `mock` 64%. The dashboard demo uses this run.
+- Milestone 3 phase 1 (demo dashboard in `dashboard/`) is built. Next: Supabase login and live mode, then publish.
+
 ## Commands
 ```
 npm install
