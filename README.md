@@ -117,6 +117,23 @@ npm run dev
 
 `npm run demo-data` rebuilds the demo data from the latest full eval runs (`mock` and `ollama`).
 
+### Live mode
+
+Your real data, behind a login. Runs on your own computer only.
+
+1. In Supabase, under Authentication, add one user (email and password) and turn off new sign-ups.
+2. In `.env`, set `SUPABASE_PUBLISHABLE_KEY` (Project Settings, API keys) and `OWNER_EMAIL` (that user), next to the
+   two Supabase settings the database copy already uses.
+3. Start the server with `npm run serve`, then in a second terminal:
+
+```
+cd dashboard
+npm run live
+```
+
+Open the address it prints. Approving records your choice and sends nothing. The login lasts 8 hours, or until the
+server restarts.
+
 ## Evals
 
 `npm run eval` prints pass/fail per email, accuracy per field and per category, tokens, cost and average time, and

@@ -1,13 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
 import { checkDraft } from '../../../src/triage/draftCheck.ts';
 import AvatarBadge from '../components/AvatarBadge.vue';
 import DraftReview from '../components/DraftReview.vue';
-import { drafts, flushDecision, markSeen, source, toApprove, waiting } from '../data/source.ts';
-import type { Draft, Run } from '../data/types.ts';
+import { drafts, flushDecision, live, loaded, markSeen, runs, toApprove, waiting } from '../data/source.ts';
+import type { Draft } from '../data/types.ts';
 
-const runs = shallowRef<Run[]>([]);
-void source.listRuns().then((list) => (runs.value = list));
 onBeforeUnmount(flushDecision);
 
 const skipped = ref<string[]>([]);
@@ -22,16 +20,21 @@ const queue = computed(() => {
   return [...toApprove.value].sort((a, b) => rank(b) - rank(a));
 });
 
+// The reply on screen was decided somewhere else. Say so: never slide another one under the pointer.
+const lost = computed(() => Boolean(picked.value) && !drafts.value.some((d) => d.id === picked.value));
 // A decided email stays on screen, with Undo, until the person presses Next.
-const draft = computed(
-  () => drafts.value.find((d) => d.id === waiting.value?.key) ?? queue.value.find((d) => d.id === picked.value) ?? queue.value[0],
-);
+const draft = computed(() => {
+  if (lost.value) return undefined;
+  return drafts.value.find((d) => d.id === waiting.value?.key) ?? queue.value.find((d) => d.id === picked.value) ?? queue.value[0];
+});
 const decided = computed(() => Boolean(draft.value) && draft.value?.id === waiting.value?.key);
-const emailOf = (d: Draft) => runs.value.find((r) => r.emailId === d.runId)?.email;
+const emailOf = (d: Draft) => runs.value.find((r) => r.emailId === d.runId)?.email ?? d.email;
 const email = computed(() => draft.value && emailOf(draft.value));
 const nameOf = (d: Draft) => emailOf(d)?.from.name ?? d.to;
 
 watch(() => draft.value?.runId, (id) => id && markSeen(id), { immediate: true });
+// Once a reply is on screen it stays: new mail must not swap it just before a click.
+watch(() => draft.value?.id, (id) => id && (picked.value = id), { immediate: true });
 
 const reply = useTemplateRef('reply');
 const review = useTemplateRef('review');
@@ -50,8 +53,8 @@ watch(waiting, async (now) => {
 });
 
 const next = () => {
-  picked.value = '';
   flushDecision();
+  picked.value = '';
 };
 const pick = (id: string) => {
   move.value = 'swap';
@@ -83,7 +86,12 @@ const restart = () => window.location.reload();
     <h1 class="text-3xl">Should this reply be sent?</h1>
     <p class="mt-1 text-muted">Read the email, then the AI's reply. The risky ones come first.</p>
 
-    <div v-if="draft" class="mt-6 grid items-start gap-6 xl:grid-cols-[17rem_minmax(0,1fr)]">
+    <div v-if="lost" role="alert" class="panel mt-6 p-8 text-center">
+      <p class="text-lg font-semibold">The reply you were looking at was decided somewhere else.</p>
+      <button type="button" class="btn btn-primary mt-4" @click="next">Show the next one</button>
+    </div>
+
+    <div v-else-if="draft" class="mt-6 grid items-start gap-6 xl:grid-cols-[17rem_minmax(0,1fr)]">
       <aside class="panel hidden overflow-hidden xl:block" aria-label="Waiting replies">
         <h2 class="border-b border-line px-4 py-3">Up next</h2>
         <TransitionGroup name="list" tag="ul" class="relative max-h-[34rem] overflow-y-auto overflow-x-hidden">
@@ -136,7 +144,8 @@ const restart = () => window.location.reload();
       <p aria-hidden="true" class="stamp mx-auto grid size-20 place-items-center rounded-full bg-good-bg text-4xl text-good">✓</p>
       <h2 class="mt-4 text-2xl">All done</h2>
       <p class="mt-1 text-muted">Every reply has been decided.</p>
-      <button type="button" class="btn mt-5" @click="restart">Start the demo again</button>
+      <button v-if="!live" type="button" class="btn mt-5" @click="restart">Start the demo again</button>
     </div>
+    <p v-else class="panel mt-6 p-8 text-center text-muted">{{ loaded ? 'No replies are waiting.' : 'Loading…' }}</p>
   </div>
 </template>

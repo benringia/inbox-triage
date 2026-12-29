@@ -29,6 +29,7 @@ const warningsFor = (draft: DraftRow) => checkDraft(`${draft.subject}\n${draft.b
 
 const view = (draft: DraftRow) => ({
   id: draft.id,
+  runId: draft.run_id,
   to: draft.to_email,
   subject: draft.subject,
   body: draft.body,

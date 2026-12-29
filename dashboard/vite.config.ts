@@ -18,10 +18,14 @@ const csp: Plugin = {
   ],
 };
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   // Relative paths, so the build works under any folder of a static host.
   base: './',
   plugins: [vue(), tailwindcss(), csp],
   // The draft check is shared with the server, one folder up.
-  server: { fs: { allow: ['..'] } },
-});
+  server: {
+    fs: { allow: ['..'] },
+    // Live mode: the server (npm run serve) answers /api, so the browser sees one origin and needs no CORS.
+    proxy: mode === 'live' ? { '/api': process.env.API_URL || 'http://127.0.0.1:8787' } : undefined,
+  },
+}));

@@ -1,13 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef } from 'vue';
+import { computed, ref } from 'vue';
 import AvatarBadge from '../components/AvatarBadge.vue';
-import { seen, source } from '../data/source.ts';
+import { live, runs, seen } from '../data/source.ts';
 import type { Run } from '../data/types.ts';
 import { newIds } from '../data/unread.ts';
 import { label, verdict, type Tone } from '../describe.ts';
 
-const runs = shallowRef<Run[]>([]);
-void source.listRuns().then((list) => (runs.value = list));
 
 const filter = ref<'all' | Tone>('all');
 const search = ref('');
@@ -41,7 +39,7 @@ const count = (value: 'all' | Tone) => all.value.filter((row) => value === 'all'
 
     <div class="mt-3 flex flex-wrap gap-2" role="group" aria-label="Filter emails">
       <button
-        v-for="option in FILTERS"
+        v-for="option in FILTERS.filter((f) => !live || f.value !== 'bad')"
         :key="option.value"
         type="button"
         class="rounded-lg border-[1.5px] px-3.5 py-1.5 font-semibold transition hover:-translate-y-0.5 active:scale-95"

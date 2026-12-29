@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue';
 import { checkDraft } from '../../../src/triage/draftCheck.ts';
-import { decideSoon, drafts, flushDecision, refreshDrafts, held, source, undo, waiting } from '../data/source.ts';
+import { decideSoon, drafts, flushDecision, live, refreshDrafts, held, source, undo, unsaved, waiting } from '../data/source.ts';
 import type { Draft } from '../data/types.ts';
 import HighlightedText from './HighlightedText.vue';
 
@@ -21,13 +21,13 @@ const warnings = computed(() => checkDraft(`${props.draft.subject}\n${props.draf
 // Each warning reads "mentions ...", so say the verb once for the whole list.
 const mentioned = computed(() => new Intl.ListFormat('en').format(warnings.value.map((w) => w.replace(/^mentions /, ''))));
 // The newest copy, so a decision made elsewhere shows here too.
-const live = computed(() => drafts.value.find((d) => d.id === props.draft.id) ?? props.draft);
+const newest = computed(() => drafts.value.find((d) => d.id === props.draft.id) ?? props.draft);
 const undoable = computed(() => waiting.value?.key === props.draft.id);
-const open = computed(() => live.value.status === 'pending_approval' && !held.value.includes(props.draft.id));
+const open = computed(() => newest.value.status === 'pending_approval' && !held.value.includes(props.draft.id));
 
 const outcome = computed(() => {
   if (undoable.value) return waiting.value?.message === REJECTED ? 'rejected' : 'approved';
-  return live.value.status === 'pending_approval' ? 'saving' : live.value.status;
+  return newest.value.status === 'pending_approval' ? 'saving' : newest.value.status;
 });
 const outcomeText = { approved: '✓ Reply approved', rejected: '✕ Reply thrown away', saving: 'Saving…' };
 
@@ -39,21 +39,58 @@ watch(undoable, async (now) => {
   result.value?.querySelector('button')?.focus();
 });
 
+let editingRevision = 0;
+
 const startEdit = () => {
   flushDecision();
   subject.value = props.draft.subject;
   body.value = props.draft.body;
+  editingRevision = props.draft.revision;
   message.value = '';
   editing.value = true;
 };
 
-const save = async () => {
-  const result = await source.edit(props.draft.id, props.draft.revision, { subject: subject.value, body: body.value });
-  message.value = result.ok ? 'Saved. It still needs your approval.' : 'Not saved: the subject and reply cannot be empty.';
-  await refreshDrafts();
-  if (!result.ok) return;
+const cancel = () => {
+  unsaved.delete(props.draft.id);
   editing.value = false;
-  checked.value = false;
+};
+
+const kept = unsaved.get(props.draft.id);
+if (kept) {
+  ({ subject: subject.value, body: body.value, revision: editingRevision } = kept);
+  editing.value = true;
+}
+watch([subject, body], () => {
+  if (editing.value) unsaved.set(props.draft.id, { subject: subject.value, body: body.value, revision: editingRevision });
+});
+
+// The newest revision the person has had a chance to read. A change from elsewhere blocks approval until they say so.
+const readRevision = ref(props.draft.revision);
+const changed = computed(() => props.draft.revision > readRevision.value);
+watch(() => props.draft.revision, () => (checked.value = false));
+const confirmRead = () => (readRevision.value = props.draft.revision);
+
+// The revision the person started from, so an edit cannot overwrite one made meanwhile.
+
+const save = async () => {
+  try {
+    const result = await source.edit(props.draft.id, editingRevision, { subject: subject.value, body: body.value });
+    if (result.ok) {
+      unsaved.delete(props.draft.id);
+      // Their own change, so there is nothing new to read.
+      readRevision.value = result.draft.revision;
+    }
+    await refreshDrafts().catch(() => {});
+    if (!result.ok) {
+      message.value =
+        result.reason === 'stale' ? 'Not saved: this reply changed while you were typing. Cancel to see it.' : 'Not saved: the subject and reply cannot be empty.';
+      return;
+    }
+    message.value = 'Saved. It still needs your approval.';
+    editing.value = false;
+  } catch {
+    message.value = 'Not saved: the server could not be reached.';
+  }
 };
 
 const approve = () => {
@@ -72,7 +109,7 @@ const press = (key: string) => {
   if (editing.value) return;
   if (key === 'u' && undoable.value) undo();
   if (!open.value) return;
-  if (key === 'a' && (!warnings.value.length || checked.value)) approve();
+  if (key === 'a' && !changed.value && (!warnings.value.length || checked.value)) approve();
   if (key === 'd') reject();
 };
 defineExpose({ press });
@@ -87,11 +124,12 @@ defineExpose({ press });
       <textarea :id="`${uid}-body`" v-model="body" class="field" rows="7" maxlength="10000" required />
       <div class="flex flex-wrap gap-3">
         <button type="submit" class="btn btn-primary">Save changes</button>
-        <button type="button" class="btn" @click="editing = false">Cancel</button>
+        <button type="button" class="btn" @click="cancel">Cancel</button>
       </div>
     </form>
 
     <template v-else>
+      <p class="mb-1 break-all text-sm text-muted">To: <strong class="text-ink">{{ draft.to }}</strong></p>
       <p class="font-bold"><HighlightedText :text="draft.subject" /></p>
       <p class="mt-2 text-lg leading-relaxed"><HighlightedText :text="draft.body" /></p>
 
@@ -104,13 +142,19 @@ defineExpose({ press });
         </label>
       </div>
 
+      <div v-if="open && changed" role="alert" class="mt-4 rounded-xl bg-bad-bg px-4 py-3 text-bad">
+        <p class="font-semibold">This reply changed while you were looking at it. Read it again.</p>
+        <button type="button" class="link mt-1" @click="confirmRead">I have read the new text</button>
+      </div>
+
       <div v-if="open" class="mt-4 flex flex-wrap gap-3">
-        <button type="button" class="btn btn-primary" :class="{ pop: checked }" :disabled="warnings.length > 0 && !checked" :title="warnings.length && !checked ? 'Tick Yes, I checked first' : undefined" @click="approve">Approve reply<kbd>A</kbd></button>
+        <button type="button" class="btn btn-primary" :class="{ pop: checked }" :disabled="changed || (warnings.length > 0 && !checked)" :title="warnings.length && !checked ? 'Tick Yes, I checked first' : undefined" @click="approve">Approve reply<kbd>A</kbd></button>
         <button type="button" class="btn" @click="startEdit">Change it</button>
         <button type="button" class="btn" @click="reject">Don't send<kbd>D</kbd></button>
       </div>
       <div v-else ref="result" class="rise mt-4">
         <p class="chip stamp px-4! py-1.5! text-lg!" :class="outcome === 'rejected' ? 'chip-bad' : 'chip-good'">{{ outcomeText[outcome] }}</p>
+        <p v-if="live" class="mt-2 text-muted">{{ undoable ? 'Saved when you move on. Nothing is sent.' : 'Recorded. Nothing was sent.' }}</p>
         <div v-if="undoable" class="mt-4 flex flex-wrap items-center gap-4">
           <slot />
           <button type="button" class="btn" @click="undo">Undo<kbd>U</kbd></button>

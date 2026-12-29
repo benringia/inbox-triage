@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "live": "vite --mode live",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",
     "demo-data": "node scripts/build-demo.mjs"

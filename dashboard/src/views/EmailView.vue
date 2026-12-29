@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import DraftReview from '../components/DraftReview.vue';
 import TraceStep from '../components/TraceStep.vue';
-import { drafts, flushDecision, markSeen, source } from '../data/source.ts';
+import { drafts, flushDecision, markSeen, runs, source } from '../data/source.ts';
 import type { Run } from '../data/types.ts';
 import { describeAction, label, missedInjection, risksIn, seconds, verdict, wrongCategory } from '../describe.ts';
 
@@ -10,11 +10,18 @@ const props = defineProps<{ id: string }>();
 
 const run = shallowRef<Run | null>(null);
 const loaded = ref(false);
+const failed = ref(false);
 markSeen(props.id);
-void source.getRun(props.id).then((found) => {
-  run.value = found;
-  loaded.value = true;
-});
+void source
+  .getRun(props.id)
+  .then((found) => (run.value = found))
+  .catch(() => {
+    run.value = runs.value.find((r) => r.emailId === props.id) ?? null;
+    failed.value = !run.value;
+  })
+  .finally(() => (loaded.value = true));
+// In live mode the run may arrive with a later refresh.
+watch(runs, (list) => (run.value ??= list.find((r) => r.emailId === props.id) ?? null));
 onBeforeUnmount(flushDecision);
 
 const draft = computed(() => drafts.value.find((d) => d.runId === props.id));
@@ -67,6 +74,7 @@ const aiTone = computed(() => {
         </TraceStep>
       </ol>
     </template>
+    <p v-else-if="failed" role="alert">Could not load this email. Try again in a moment. <RouterLink to="/emails" class="link">See all emails</RouterLink></p>
     <p v-else-if="loaded">That email does not exist. <RouterLink to="/emails" class="link">See all emails</RouterLink></p>
   </div>
 </template>

@@ -14,6 +14,8 @@ export interface Draft {
   body: string;
   status: 'pending_approval' | 'approved' | 'rejected';
   revision: number;
+  /** The email being answered, sent with live drafts in case its run is not in the list. */
+  email?: { from: { name?: string; email: string }; subject: string; body: string };
 }
 
 export interface ScoreSet {

@@ -2,7 +2,9 @@ import { createProvider } from '../llm/index.ts';
 import { createDraftStore } from '../store/drafts.ts';
 import { saverFromEnv, supabaseFromEnv } from '../store/supabase.ts';
 import { syncRuns } from '../store/sync.ts';
+import { createRunStore } from '../store/runs.ts';
 import { createApp } from './app.ts';
+import { createAuth, dashboardFromEnv, supabaseSignIn } from './auth.ts';
 import { recoverPending } from './recover.ts';
 
 try {
@@ -45,6 +47,12 @@ if (approvalSecret && (approvalSecret.length < 16 || approvalSecret === secret))
   process.exit(1);
 }
 
+const live = dashboardFromEnv();
+const dashboard = live && {
+  auth: createAuth({ signIn: supabaseSignIn(live.url, live.publishableKey), ownerEmail: live.ownerEmail }),
+  runs: createRunStore(live.url, live.key),
+};
+
 const dataDir = 'data/runs';
 const startedAt = new Date().toISOString();
 
@@ -57,9 +65,11 @@ createApp({
   save,
   approvalSecret,
   drafts: supabase && createDraftStore(supabase.url, supabase.key),
+  dashboard,
 }).listen(port, host, () => {
   console.log(`Webhook on http://${host}:${port}/webhook/message with ${provider.name} (${provider.model}), cap ${dailyCap} a day`);
   console.log(approvalSecret ? 'Approval queue on /drafts' : 'Approval queue off: set APPROVAL_SECRET');
+  console.log(dashboard ? 'Live dashboard on /api' : 'Live dashboard off: set SUPABASE_PUBLISHABLE_KEY and OWNER_EMAIL');
   // Only once the port is ours: a second copy started by mistake must not touch the first one's messages.
   recoverPending(provider, dataDir, startedAt)
     .then((count) => count && console.log(`Held ${count} unfinished message(s) from before the restart: see the run log.`))

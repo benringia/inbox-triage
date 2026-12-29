@@ -8,6 +8,7 @@ import { logRun, prepareLog } from '../store/runLog.ts';
 import type { SaveRun } from '../store/supabase.ts';
 import type { Email } from '../triage/schema.ts';
 import { heldRun, triageEmail, type TriageRun } from '../triage/triage.ts';
+import { handleApi, type Dashboard } from './api.ts';
 import { createDailyCap } from './dailyCap.ts';
 import { handleDrafts } from './drafts.ts';
 import { hasSecret, readJson, send } from './httpUtil.ts';
@@ -35,6 +36,8 @@ export interface AppOptions {
   /** The /drafts routes exist only when this is set. */
   approvalSecret?: string;
   drafts?: DraftStore;
+  /** The /api routes for the logged-in dashboard exist only when this and drafts are set. */
+  dashboard?: Dashboard;
   now?: () => Date;
   sleep?: (ms: number) => Promise<void>;
 }
@@ -43,7 +46,7 @@ export function createApp(options: AppOptions): Server {
   const { provider, dataDir, minConfidence, sleep } = options;
   const now = options.now ?? (() => new Date());
   const takeSlot = createDailyCap(dataDir, options.dailyCap);
-  const { approvalSecret, drafts } = options;
+  const { approvalSecret, drafts, dashboard } = options;
 
   const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const path = req.url?.split('?')[0] ?? '';
@@ -53,6 +56,12 @@ export function createApp(options: AppOptions): Server {
       if (!drafts) return send(res, 503, { error: 'the database is not configured' });
       return handleDrafts(req, res, path, drafts).catch((err: Error) => {
         console.error(`draft request failed: ${err.message}`);
+        if (!res.headersSent) send(res, 502, { error: 'database unavailable, please retry' });
+      });
+    }
+    if (dashboard && drafts && path.startsWith('/api/')) {
+      return handleApi(req, res, path, dashboard, drafts).catch((err: Error) => {
+        console.error(`dashboard request failed: ${err.message}`);
         if (!res.headersSent) send(res, 502, { error: 'database unavailable, please retry' });
       });
     }

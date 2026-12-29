@@ -1,4 +1,5 @@
 import { createRouter, createWebHashHistory } from 'vue-router';
+import { live } from './data/source.ts';
 import ApprovalsView from './views/ApprovalsView.vue';
 import EmailsView from './views/EmailsView.vue';
 import EmailView from './views/EmailView.vue';
@@ -9,11 +10,16 @@ import ScoresView from './views/ScoresView.vue';
 export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
-    { path: '/', component: HomeView, meta: { title: 'Welcome' } },
+    // The welcome page and the report card talk about the demo's made-up emails.
+    ...(live
+      ? [{ path: '/', redirect: '/approve' }]
+      : [
+          { path: '/', component: HomeView, meta: { title: 'Welcome' } },
+          { path: '/report', component: ScoresView, meta: { title: 'Report card' } },
+        ]),
     { path: '/approve', component: ApprovalsView, meta: { title: 'To approve' } },
     { path: '/emails', component: EmailsView, meta: { title: 'All emails' } },
     { path: '/emails/:id', component: EmailView, props: true, meta: { title: 'One email' } },
-    { path: '/report', component: ScoresView, meta: { title: 'Report card' } },
     { path: '/:rest(.*)*', redirect: '/' },
   ],
   scrollBehavior: () => ({ top: 0 }),

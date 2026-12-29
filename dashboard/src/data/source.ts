@@ -2,14 +2,61 @@ import { computed, ref, shallowRef } from 'vue';
 import { createDeferred, type Waiting } from './deferred.ts';
 import demo from './demo.json';
 import { createDemoSource } from './demoSource.ts';
-import type { DataSource, Decision, DemoData, Draft } from './types.ts';
+import { createLiveSource, SignedOut, type LoginResult } from './liveSource.ts';
+import type { DataSource, Decision, DemoData, Draft, Run } from './types.ts';
 
-export const source: DataSource = createDemoSource(demo as unknown as DemoData);
+/** `npm run live`: real data through the server. Anything else is the demo. */
+export const live = import.meta.env.MODE === 'live';
 
+/** The demo needs no login. */
+export const session = ref<'checking' | 'out' | 'in'>(live ? 'checking' : 'in');
+/** A decision that did not go through. Stays until the person has seen it. */
+export const problem = ref('');
+/** The server cannot be reached. Clears by itself once it can. */
+export const unreachable = ref('');
+
+const liveSource = live ? createLiveSource((url, init) => fetch(url, init), () => (session.value = 'out')) : undefined;
+export const source: DataSource = liveSource ?? createDemoSource(demo as unknown as DemoData);
+
+export const runs = shallowRef<Run[]>([]);
 export const drafts = shallowRef<Draft[]>([]);
+export const loaded = ref(false);
 
 export const refreshDrafts = async () => {
   drafts.value = await source.listDrafts();
+};
+
+export const refresh = async () => {
+  try {
+    const [list] = await Promise.all([source.listRuns(), refreshDrafts()]);
+    runs.value = list;
+    loaded.value = true;
+    session.value = 'in';
+    unreachable.value = '';
+  } catch (err) {
+    if (err instanceof SignedOut) return;
+    unreachable.value = 'Cannot reach the server. Is it running? (npm run serve)';
+    // With no data yet there is nothing to protect behind the login screen, so show the app and its retry button.
+    session.value = 'in';
+  }
+};
+
+export const logIn = async (email: string, password: string): Promise<LoginResult> => {
+  const result = await liveSource!.login(email, password).catch(() => 'unavailable' as const);
+  if (result === 'ok') await refresh();
+  return result;
+};
+
+export const logOut = async () => {
+  flushDecision();
+  try {
+    await liveSource!.logout();
+  } catch {
+    problem.value = 'Could not log out, you are still signed in. Try again.';
+    return;
+  }
+  // A reload drops every email held in memory.
+  window.location.reload();
 };
 
 /** The decision that can still be undone, and the last message to announce. */
@@ -29,10 +76,14 @@ export const decideSoon = (draftId: string, message: string, decide: () => Promi
     key: draftId,
     message,
     commit: () =>
-      decide().then(async (result) => {
-        if (!result.ok) notice.value = 'That reply had already changed, so nothing was done.';
-        await refreshDrafts();
-      }),
+      decide().then(
+        async (result) => {
+          if (!result.ok) problem.value = 'That reply had already changed, so nothing was done.';
+          // A failed reload of the list says nothing about the decision, which is already saved.
+          await refreshDrafts().catch(() => {});
+        },
+        () => (problem.value = 'Your last decision was not saved. The reply is still waiting.'),
+      ),
   });
 
 export const undo = () => {
@@ -47,10 +98,19 @@ export const toApprove = computed(() =>
   drafts.value.filter((d) => d.status === 'pending_approval' && !held.value.includes(d.id)),
 );
 
+/** Edits typed but not saved, so a login screen or a swapped card does not lose them. */
+export const unsaved = new Map<string, { subject: string; body: string; revision: number }>();
+
 /** Emails looked at since the page loaded. They lose their NEW label. */
 export const seen = ref<string[]>([]);
 export const markSeen = (id: string) => {
   if (!seen.value.includes(id)) seen.value = [...seen.value, id];
 };
 
-void refreshDrafts();
+void refresh();
+if (live) {
+  // New mail arrives while the page is open.
+  setInterval(() => session.value === 'in' && void refresh(), 30_000);
+  // A decision is saved on Next, so closing the tab before that would drop it.
+  window.addEventListener('beforeunload', (event) => waiting.value && event.preventDefault());
+}

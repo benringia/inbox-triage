@@ -1,5 +1,6 @@
 export interface DraftRow {
   id: string;
+  run_id?: string;
   to_email: string;
   subject: string;
   body: string;
@@ -18,7 +19,7 @@ export interface DraftStore {
   update(id: string, revision: number | undefined, changes: Partial<DraftRow>): Promise<DraftRow | null>;
 }
 
-const COLUMNS = 'id,to_email,subject,body,status,revision,created_at,edited_at,runs(category,review_reason,email:run->email)';
+const COLUMNS = 'id,run_id,to_email,subject,body,status,revision,created_at,edited_at,runs(category,review_reason,email:run->email)';
 
 /** Ids go into the query string, so callers must pass only checked UUIDs. */
 export function createDraftStore(url: string, key: string): DraftStore {
