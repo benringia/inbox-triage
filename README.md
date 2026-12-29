@@ -76,7 +76,10 @@ Content-Type: application/json
 ```
 
 It answers `200` with the run after triage. Over the daily cap it answers `202`: the message is logged for a person
-and no model is called. A `500` means it was not saved, so send it again.
+and no model is called. A `500` means it was not logged, so send it again.
+
+Each message is saved to `data/runs/pending/` before triage. If the server stops mid-way, the next start logs it
+as `needs_review`.
 
 Do not call this from a browser form: the secret would be visible. Put n8n or your own server in between.
 

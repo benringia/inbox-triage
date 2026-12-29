@@ -8,7 +8,7 @@ Read PLAN.md for the full plan and README.md for setup. This file is the short v
 
 ## Status (2026-12-29)
 - Milestone 1 (core pipeline) is done: providers, triage with schema check + repair + retries, decide step, run log,
-  CLI, 36 labeled eval emails, eval runner, 42 tests, clean typecheck.
+  CLI, 36 labeled eval emails, eval runner, 46 tests, clean typecheck.
 - Eval scores below are on the first 30 cases unless said. `mock` (keyword rules, no AI) 70%, a bit flattering because the keywords were written next to the
   dataset. Ollama `qwen3:4b` 80%, then 87% (26/30) after showing the `budget` shape in the prompt.
 - After that run, `triage/injection.ts` was added as a code backstop for `inj-02` (model drafted a $500 refund). Only
@@ -62,8 +62,8 @@ Run `npm test` and `npm run typecheck` before calling any change done.
 ## Next: milestone 2 (real intake)
 1. DONE (design in `docs/superpowers/specs/`): a small HTTP server with `POST /webhook/message` (contact form or n8n) that validates with `EmailSchema`, runs
    triage, logs, returns the run. Add a shared-secret header and a daily request cap.
-   Known gaps: nothing is saved until triage ends (a restart mid-call loses the message); a damaged count file
-   reports "cap reached"; `</email` variants and the repair prompt are not filtered; one message can cost 6 calls.
+   Messages are saved to `data/runs/pending/` until logged. Known gaps: a retried request is not deduplicated;
+   a damaged count file reports "cap reached"; `</email` variants and the repair prompt are not filtered; one message can cost 6 calls.
 2. Supabase: tables for contacts, tasks, drafts (with approve/reject) and runs. Keep the JSONL log as a fallback.
 3. Endpoints for the approval queue: list pending drafts, approve, edit, reject.
 4. Tests for each, with the mock provider.

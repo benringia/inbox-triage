@@ -26,6 +26,10 @@ Not in this step: Supabase, approval endpoints, Gmail, HTTPS, CORS, direct brows
 - Errors: `400` bad input, `401` wrong secret, `404` other path, `405` other method, `413` too big,
   `415` not JSON, `500` the run could not be saved (caller should retry).
 
+## Restarts
+- The message is written to `pending/` before the cap and triage, and removed once the run is logged.
+- At start, leftovers are logged as `needs_review` with no model call. They may duplicate a run the caller retried.
+
 ## Changes to existing code
 - Each logged run stores the email. Without this a held message would be lost, since nothing else keeps it.
 - `buildUserPrompt` removes `<email>` tags from message text so a message cannot close the wrapper early.

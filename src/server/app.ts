@@ -2,6 +2,7 @@ import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { z } from 'zod';
 import type { LLMProvider } from '../llm/types.ts';
+import { clearPending, savePending } from '../store/pending.ts';
 import { logRun, prepareLog } from '../store/runLog.ts';
 import type { Email } from '../triage/schema.ts';
 import { heldRun, triageEmail, type TriageRun } from '../triage/triage.ts';
@@ -85,6 +86,8 @@ export function createApp(options: AppOptions): Server {
     const email: Email = { id: `web-${randomUUID()}`, ...parsed.data, receivedAt: received.toISOString() };
     // Before the cap: if the run cannot be saved, retries must not use up slots or model calls.
     await prepareLog(email.receivedAt, dataDir);
+    // On disk before the slow part, so a restart mid-triage cannot lose it.
+    await savePending(email, dataDir);
     const allowed = await takeSlot(email.receivedAt.slice(0, 10));
     let run: TriageRun;
     if (!allowed) {
@@ -96,6 +99,8 @@ export function createApp(options: AppOptions): Server {
     }
 
     await logRun(run, dataDir);
+    // The run is saved, so a failed cleanup must not turn into an error for the caller.
+    await clearPending(email.id, dataDir).catch((err: Error) => console.error(`could not clear pending: ${err.message}`));
     send(res, allowed ? 200 : 202, run);
   };
 

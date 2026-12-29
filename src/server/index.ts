@@ -1,5 +1,6 @@
 import { createProvider } from '../llm/index.ts';
 import { createApp } from './app.ts';
+import { recoverPending } from './recover.ts';
 
 try {
   process.loadEnvFile();
@@ -33,12 +34,19 @@ if (!(minConfidence >= 0 && minConfidence <= 1)) {
 }
 const provider = createProvider();
 
+const dataDir = 'data/runs';
+const startedAt = new Date().toISOString();
+
 createApp({
   provider,
   secret,
   dailyCap,
-  dataDir: 'data/runs',
+  dataDir,
   minConfidence,
 }).listen(port, host, () => {
   console.log(`Webhook on http://${host}:${port}/webhook/message with ${provider.name} (${provider.model}), cap ${dailyCap} a day`);
+  // Only once the port is ours: a second copy started by mistake must not touch the first one's messages.
+  recoverPending(provider, dataDir, startedAt)
+    .then((count) => count && console.log(`Held ${count} unfinished message(s) from before the restart: see the run log.`))
+    .catch((err: Error) => console.error(`could not recover pending messages: ${err.message}`));
 });
