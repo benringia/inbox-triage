@@ -1,0 +1,86 @@
+# Inbox Triage Bot
+
+An AI automation bot for a small business inbox. It sorts each message (new lead, support, order issue, spam,
+other), pulls out the details, decides what to do, drafts a reply for a person to approve, and logs every run with
+its tokens, cost and time. The demo business is Kiln & Tide, a made-up ceramics brand.
+
+The plan and milestones are in [PLAN.md](PLAN.md).
+
+## How a message flows
+
+```
+email -> triage (one LLM call, JSON checked by a schema)
+      -> bad JSON? one repair try -> still bad? -> a person
+      -> low confidence? -> a person
+      -> decide (plain code) -> contact, task, flag, archive, reply draft (waits for approval)
+      -> run log (data/runs/*.jsonl)
+```
+
+Safety built in:
+- A draft that mentions money, a discount, a refund or an approval carries a warning for the person approving it
+  (English wording only).
+- Replies are drafts with status `pending_approval`. Nothing is sent on its own.
+- A reply always goes to the real sender address from the email, never an address the model wrote.
+- Email text is treated as untrusted data. A message that tries to instruct the bot is flagged and gets no reply.
+- Rate limits, timeouts and server errors are retried with backoff; if the model stays down, the message goes to a
+  person instead of being lost.
+
+## Setup
+
+Needs Node 20 or newer.
+
+```
+npm install
+copy .env.example .env      (on Mac or Linux: cp .env.example .env)
+npm test
+npm run triage              (runs the messages in data/inbox)
+npm run eval                (scores the 36 labeled emails in evals/dataset.json)
+```
+
+Out of the box it uses `LLM_PROVIDER=mock`: keyword rules, no AI, no cost. That's the baseline the real models have
+to beat. (The keywords were written next to the dataset, so the baseline is a bit flattering.)
+
+### Free local model (Ollama)
+
+1. Install Ollama from https://ollama.com
+2. `ollama pull qwen3:8b` (or `llama3.1:8b`, `gemma3:12b`)
+3. In `.env`: `LLM_PROVIDER=ollama` and, if you pulled another model, `LLM_MODEL=` its name
+4. `npm run eval`
+
+### Free tiers
+
+- Gemini: get a key in Google AI Studio, then `LLM_PROVIDER=gemini` and `GEMINI_API_KEY=...`
+- Groq: get a key at console.groq.com, then `LLM_PROVIDER=groq` and `GROQ_API_KEY=...`
+- Free tiers limit requests per minute: add `EVAL_DELAY_MS=3000` to `.env` if you hit 429 errors.
+- Check the model names in each provider's docs; they change often. Set `LLM_MODEL` to override the default.
+
+### Claude
+
+1. In the Claude Console (platform.claude.com), make a new API key just for this project. Keep auto-reload off.
+2. `LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY=...` (defaults to `claude-haiku-5-5`)
+3. Add its price to `src/llm/pricing.ts` so costs show up; until then they show as unknown.
+4. Test on a few cases first: `npm run eval -- --limit 5`
+
+`.env` is in `.gitignore`. Never commit it or put a key in frontend code.
+
+## Evals
+
+`npm run eval` prints pass/fail per email, accuracy per field and per category, tokens, cost and average time, and
+saves the full results to `evals/results/`. A case passes when the category, order number, budget and injection
+handling are right; urgency is reported but doesn't fail a case, since it's a judgment call.
+
+Options: `--limit 10` runs the first 10 cases, `--only lead-01,ord-02` runs just those.
+
+To compare models, run the eval once per provider and put the numbers side by side.
+
+## Project layout
+
+```
+src/llm/          one interface for every model: ollama, gemini, groq, anthropic, mock
+src/triage/       schema, prompt, triage with retries, decide step
+src/store/        run log
+src/cli.ts        triage the messages in a file or folder
+evals/            labeled dataset, scoring, eval runner
+tests/            node:test, no network needed
+data/inbox/       sample messages
+```

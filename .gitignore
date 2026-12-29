@@ -1,0 +1,5 @@
+node_modules/
+.env
+data/runs/
+evals/results/*.json
+CLAUDE.local.md

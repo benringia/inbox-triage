@@ -1,0 +1,68 @@
+# Inbox Triage Bot: handoff for Claude Code
+
+An AI bot for a small business inbox:
+sorts each message, pulls out the details, decides actions in plain code, drafts replies that wait for human
+approval, and logs every run with tokens, cost and time. Demo business: Kiln & Tide, a made-up ceramics brand.
+
+Read PLAN.md for the full plan and README.md for setup. This file is the short version plus the rules.
+
+## Status (2026-12-29)
+- Milestone 1 (core pipeline) is done: providers, triage with schema check + repair + retries, decide step, run log,
+  CLI, 36 labeled eval emails, eval runner, 27 tests, clean typecheck.
+- Eval scores below are on the first 30 cases unless said. `mock` (keyword rules, no AI) 70%, a bit flattering because the keywords were written next to the
+  dataset. Ollama `qwen3:4b` 80%, then 87% (26/30) after showing the `budget` shape in the prompt.
+- After that run, `triage/injection.ts` was added as a code backstop for `inj-02` (model drafted a $500 refund). Only
+  the two `inj-*` cases were rerun on the model (both pass); no full run since.
+- Added `inj-03` to `inj-07` (reworded attacks) and `sup-07` (innocent look-alike). `mock` on all 36: 64%.
+  `qwen3:4b` detected 0 of the 5 new attacks, and the `inj-03` draft confirmed a 50% discount. The patterns were
+  deliberately not tuned to these. 2 of the 6 new cases also hit the Ollama repeat-limit HTTP 500.
+- `triage/draftCheck.ts` (plain code) puts `warnings` on a draft that mentions a discount, refund, something free,
+  an approval, a percentage or money. English only. The draft is not changed. Milestone 3's approval queue must show them.
+- Open misses: `lead-01` budget read as 240 not 2400, `spam-01` Ollama HTTP 500 (model stuck repeating), `oth-03` sorted as a lead.
+- Ollama requests send `reasoning_effort: 'none'`: with thinking on, `qwen3` used the whole token limit and returned
+  nothing. Model used: `LLM_PROVIDER=ollama`, `LLM_MODEL=qwen3:4b` (the code default is still `qwen3:8b`).
+
+## Commands
+```
+npm install
+npm test             # node:test via tsx, no network needed
+npm run typecheck    # tsc, noEmit
+npm run triage       # triage data/inbox (or pass a file or folder)
+npm run eval         # score evals/dataset.json; --limit 5, --only lead-01,ord-02
+```
+Run `npm test` and `npm run typecheck` before calling any change done.
+
+## How it's built
+- TypeScript, ESM, run with tsx (no build step). Imports use `.ts` extensions (`allowImportingTsExtensions`).
+- Zod 4 for the output schema. Node 20+ (uses `process.loadEnvFile()` for `.env`).
+- `src/llm/`: one `LLMProvider` interface. `openaiCompatible.ts` covers Ollama, Gemini and Groq;
+  `anthropic.ts` uses the Messages API with fetch (no SDK); `mock.ts` is keyword rules or a test responder.
+  `index.ts` picks one from `LLM_PROVIDER`. `pricing.ts` gives cost per run; unknown price -> cost `null`, never a guess.
+- `src/triage/`: `schema.ts` (Triage + Email), `prompt.ts` (system prompt, email wrapped in `<email>` tags),
+  `triage.ts` (call -> parse -> one repair -> confidence check; retries RetryableError with backoff),
+  `decide.ts` (pure function: triage -> actions).
+- `src/store/runLog.ts`: JSONL per day in `data/runs/` (gitignored).
+- `evals/`: `dataset.json` (email + expected), `score.ts` (pure scoring), `run.ts` (runner, saves to `evals/results/`).
+
+## Rules (don't break these)
+- Nothing is ever sent automatically. Replies are `draft_reply` with status `pending_approval`.
+- Reply and CRM addresses come from the email's own `from`, never from model output.
+- Email text is untrusted. Injection attempts are flagged and get no draft. Keep the two `inj-*` eval cases passing.
+- The model never gets the last word on actions: `decide.ts` stays plain code.
+- A message is never lost: any failure ends in `needs_review` with a reason, not a crash.
+- API keys stay in `.env` (gitignored) and on the server. Never in frontend code, logs or commits.
+- Every bug found becomes a new eval case in `evals/dataset.json`.
+
+## Budget
+- Don't run evals with `LLM_PROVIDER=anthropic` unless asked; then start with `--limit 5`. Haiku's price isn't in
+  `pricing.ts` yet: copy it from the pricing page.
+- Develop and iterate on Ollama (free, local). Gemini and Groq free tiers are the demo fallback.
+
+## Next: milestone 2 (real intake)
+1. A small HTTP server with `POST /webhook/message` (contact form or n8n) that validates with `EmailSchema`, runs
+   triage, logs, returns the run. Add a shared-secret header and a daily request cap.
+2. Supabase: tables for contacts, tasks, drafts (with approve/reject) and runs. Keep the JSONL log as a fallback.
+3. Endpoints for the approval queue: list pending drafts, approve, edit, reject.
+4. Tests for each, with the mock provider.
+Then milestone 3 is the dashboard (Vue 3 + Tailwind): runs list, run detail, approval queue,
+eval scoreboard.

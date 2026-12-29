@@ -1,0 +1,10 @@
+{
+  "id": "ord-02",
+  "from": {
+    "name": "Ben Carter",
+    "email": "bcarter@gmail.com"
+  },
+  "subject": "Where is my order?",
+  "body": "I ordered a vase on the 2nd (order 10391) and the tracking hasn't moved in 9 days. I need it for my sister's birthday on Saturday.",
+  "receivedAt": "2026-12-25T06:15:00Z"
+}

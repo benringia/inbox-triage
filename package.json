@@ -1,0 +1,24 @@
+{
+  "name": "inbox-triage",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI inbox triage bot: sorts emails, extracts details, drafts replies for human approval, logs every run.",
+  "type": "module",
+  "scripts": {
+    "triage": "tsx src/cli.ts",
+    "eval": "tsx evals/run.ts",
+    "test": "tsx --test \"tests/**/*.test.ts\"",
+    "typecheck": "tsc"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  }
+}
