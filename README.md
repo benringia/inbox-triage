@@ -4,6 +4,12 @@ An AI automation bot for a small business inbox. It sorts each message (new lead
 other), pulls out the details, decides what to do, drafts a reply for a person to approve, and logs every run with
 its tokens, cost and time. The demo business is Kiln & Tide, a made-up ceramics brand.
 
+**[Try the live demo](https://benringia.github.io/inbox-triage/)**: approve or reject the AI's replies to made-up
+emails. No login, nothing is sent.
+
+On 36 labeled emails, the local model (`qwen3:4b`) gets 67% completely right, against 64% for plain keyword rules
+that were written next to the dataset. The misses are shown in the demo's report card.
+
 The plan and milestones are in [PLAN.md](PLAN.md).
 
 ## How a message flows

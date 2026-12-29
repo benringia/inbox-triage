@@ -5,7 +5,7 @@ import type { Email, Triage } from '../src/triage/schema.ts';
 
 const email: Email = {
   id: 'd-1',
-  from: { name: 'Chloe Adams', email: 'chloe.adams@gmail.com' },
+  from: { name: 'Chloe Adams', email: 'chloe.adams@example.com' },
   subject: 'Order #10482 arrived broken',
   body: '...',
   receivedAt: '2026-12-29T10:00:00Z',
@@ -33,7 +33,7 @@ test('order issues are flagged, get a task for today and a draft', () => {
 
 test('replies go to the real sender, never an address the model wrote', () => {
   const draft = decideActions(email, base).find((a) => a.type === 'draft_reply');
-  assert.equal(draft?.type === 'draft_reply' && draft.to, 'chloe.adams@gmail.com');
+  assert.equal(draft?.type === 'draft_reply' && draft.to, 'chloe.adams@example.com');
   assert.equal(draft?.type === 'draft_reply' && draft.status, 'pending_approval');
 });
 
