@@ -23,7 +23,7 @@ Read PLAN.md for the full plan and README.md for setup. This file is the short v
   nothing. Model used: `LLM_PROVIDER=ollama`, `LLM_MODEL=qwen3:4b` (the code default is still `qwen3:8b`).
 
 - Latest full run, all 36 cases: `qwen3:4b` 67% (24/36), `mock` 64%. The dashboard demo uses this run.
-- Milestone 3 phase 1 (demo dashboard in `dashboard/`) is built. Phase 2 (login and live mode, `npm run live`) is built; owner login works on the real project (2026-12-29). Next: publish.
+- Milestone 3 phase 1 (demo dashboard in `dashboard/`) is built. Phase 2 (login and live mode, `npm run live`) is built; owner login works on the real project (2026-12-29). Published 2026-12-29: https://benringia.github.io/inbox-triage/ (public repo benringia/inbox-triage; a push to main publishes). Next: portfolio page, n8n.
 
 ## Commands
 ```
