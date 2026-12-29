@@ -20,8 +20,8 @@ export function createSaver(url: string, key: string): SaveRun {
   };
 }
 
-/** The saver set up in .env, or undefined when Supabase is not configured. */
-export function saverFromEnv(env: NodeJS.ProcessEnv = process.env): SaveRun | undefined {
+/** The checked connection settings in .env, or undefined when Supabase is not configured. */
+export function supabaseFromEnv(env: NodeJS.ProcessEnv = process.env): { url: string; key: string } | undefined {
   const url = env.SUPABASE_URL;
   const key = env.SUPABASE_SECRET_KEY;
   if (!url && !key) return undefined;
@@ -30,5 +30,10 @@ export function saverFromEnv(env: NodeJS.ProcessEnv = process.env): SaveRun | un
   const { protocol, hostname } = new URL(url);
   const local = hostname === 'localhost' || hostname === '127.0.0.1';
   if (protocol !== 'https:' && !local) throw new Error('SUPABASE_URL must use https.');
-  return createSaver(url, key);
+  return { url, key };
+}
+
+export function saverFromEnv(env: NodeJS.ProcessEnv = process.env): SaveRun | undefined {
+  const config = supabaseFromEnv(env);
+  return config && createSaver(config.url, config.key);
 }

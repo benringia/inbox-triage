@@ -83,6 +83,19 @@ as `needs_review`.
 
 Do not call this from a browser form: the secret would be visible. Put n8n or your own server in between.
 
+## Approval queue
+
+Needs the database and `APPROVAL_SECRET`. Send it as `X-Approval-Secret`.
+
+| Request | Body |
+|---|---|
+| `GET /drafts` | |
+| `POST /drafts/:id/approve` | `{"revision": 1}`, plus `"confirmWarnings": true` if it has warnings |
+| `POST /drafts/:id/reject` | `{}` |
+| `POST /drafts/:id/edit` | `{"revision": 1, "subject": "...", "body": "..."}` (either or both) |
+
+Nothing is sent: approving records the decision. A `409` means the draft changed or was decided, so list it again.
+
 ## Database (optional)
 
 1. Create a free project at supabase.com.

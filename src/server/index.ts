@@ -1,5 +1,6 @@
 import { createProvider } from '../llm/index.ts';
-import { saverFromEnv } from '../store/supabase.ts';
+import { createDraftStore } from '../store/drafts.ts';
+import { saverFromEnv, supabaseFromEnv } from '../store/supabase.ts';
 import { syncRuns } from '../store/sync.ts';
 import { createApp } from './app.ts';
 import { recoverPending } from './recover.ts';
@@ -36,6 +37,13 @@ if (!(minConfidence >= 0 && minConfidence <= 1)) {
 }
 const provider = createProvider();
 const save = saverFromEnv();
+const supabase = supabaseFromEnv();
+
+const approvalSecret = process.env.APPROVAL_SECRET || undefined;
+if (approvalSecret && (approvalSecret.length < 16 || approvalSecret === secret)) {
+  console.error('APPROVAL_SECRET must be at least 16 characters and differ from WEBHOOK_SECRET.');
+  process.exit(1);
+}
 
 const dataDir = 'data/runs';
 const startedAt = new Date().toISOString();
@@ -47,8 +55,11 @@ createApp({
   dataDir,
   minConfidence,
   save,
+  approvalSecret,
+  drafts: supabase && createDraftStore(supabase.url, supabase.key),
 }).listen(port, host, () => {
   console.log(`Webhook on http://${host}:${port}/webhook/message with ${provider.name} (${provider.model}), cap ${dailyCap} a day`);
+  console.log(approvalSecret ? 'Approval queue on /drafts' : 'Approval queue off: set APPROVAL_SECRET');
   // Only once the port is ours: a second copy started by mistake must not touch the first one's messages.
   recoverPending(provider, dataDir, startedAt)
     .then((count) => count && console.log(`Held ${count} unfinished message(s) from before the restart: see the run log.`))

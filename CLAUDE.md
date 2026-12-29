@@ -8,7 +8,7 @@ Read PLAN.md for the full plan and README.md for setup. This file is the short v
 
 ## Status (2026-12-29)
 - Milestone 1 (core pipeline) is done: providers, triage with schema check + repair + retries, decide step, run log,
-  CLI, 36 labeled eval emails, eval runner, 53 tests, clean typecheck.
+  CLI, 36 labeled eval emails, eval runner, 65 tests, clean typecheck.
 - Eval scores below are on the first 30 cases unless said. `mock` (keyword rules, no AI) 70%, a bit flattering because the keywords were written next to the
   dataset. Ollama `qwen3:4b` 80%, then 87% (26/30) after showing the `budget` shape in the prompt.
 - After that run, `triage/injection.ts` was added as a code backstop for `inj-02` (model drafted a $500 refund). Only
@@ -66,7 +66,7 @@ Run `npm test` and `npm run typecheck` before calling any change done.
    Messages are saved to `data/runs/pending/` until logged. Known gaps: a retried request is not deduplicated;
    a damaged count file reports "cap reached"; `</email` variants and the repair prompt are not filtered; one message can cost 6 calls.
 2. DONE and verified on the hosted project (schema in `supabase/migrations/`, apply with `supabase db push`): tables for contacts, tasks, drafts (with approve/reject) and runs. Keep the JSONL log as a fallback.
-3. Endpoints for the approval queue: list pending drafts, approve, edit, reject.
+3. DONE (needs `APPROVAL_SECRET`): approval queue on `/drafts`. The list shows the oldest 100 only.
 4. Tests for each, with the mock provider.
 Then milestone 3 is the dashboard (Vue 3 + Tailwind): runs list, run detail, approval queue,
 eval scoreboard.

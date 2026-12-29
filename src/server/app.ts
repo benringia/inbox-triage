@@ -1,23 +1,27 @@
-import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { z } from 'zod';
 import type { LLMProvider } from '../llm/types.ts';
 import { clearPending, savePending } from '../store/pending.ts';
+import type { DraftStore } from '../store/drafts.ts';
 import { logRun, prepareLog } from '../store/runLog.ts';
 import type { SaveRun } from '../store/supabase.ts';
 import type { Email } from '../triage/schema.ts';
 import { heldRun, triageEmail, type TriageRun } from '../triage/triage.ts';
 import { createDailyCap } from './dailyCap.ts';
+import { handleDrafts } from './drafts.ts';
+import { hasSecret, readJson, send } from './httpUtil.ts';
 
-const MAX_BODY_BYTES = 32 * 1024;
+// Postgres cannot store NUL, so a message holding one could never be copied to the database.
+const text = z.string().transform((value) => value.replaceAll('\u0000', ''));
 
 // No line breaks: name and subject end up in reply headers once mail is sent.
-const oneLine = (max: number) => z.string().max(max).regex(/^[^\r\n]*$/, 'must be one line');
+const oneLine = (max: number) => text.pipe(z.string().max(max).regex(/^[^\r\n]*$/, 'must be one line'));
 
 const MessageSchema = z.object({
   from: z.object({ name: oneLine(200).optional(), email: z.email().max(254) }),
   subject: oneLine(300).default(''),
-  body: z.string().trim().min(1),
+  body: text.pipe(z.string().trim().min(1)),
 });
 
 export interface AppOptions {
@@ -28,58 +32,37 @@ export interface AppOptions {
   minConfidence?: number;
   /** Copies a logged run to the database. */
   save?: SaveRun;
+  /** The /drafts routes exist only when this is set. */
+  approvalSecret?: string;
+  drafts?: DraftStore;
   now?: () => Date;
   sleep?: (ms: number) => Promise<void>;
-}
-
-const digest = (value: string) => createHash('sha256').update(value).digest();
-
-function send(res: ServerResponse, status: number, body: unknown): void {
-  res.writeHead(status, {
-    'content-type': 'application/json; charset=utf-8',
-    'cache-control': 'no-store',
-    'x-content-type-options': 'nosniff',
-  });
-  res.end(JSON.stringify(body));
-}
-
-/** The body as text, or null if it is over the limit. The rest is read and thrown away. */
-async function readBody(req: IncomingMessage): Promise<string | null> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of req) {
-    size += chunk.length;
-    if (size <= MAX_BODY_BYTES) chunks.push(chunk);
-  }
-  return size > MAX_BODY_BYTES ? null : Buffer.concat(chunks).toString('utf8');
 }
 
 export function createApp(options: AppOptions): Server {
   const { provider, dataDir, minConfidence, sleep } = options;
   const now = options.now ?? (() => new Date());
   const takeSlot = createDailyCap(dataDir, options.dailyCap);
-  const expected = digest(options.secret);
+  const { approvalSecret, drafts } = options;
 
   const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
-    if (req.url?.split('?')[0] !== '/webhook/message') return send(res, 404, { error: 'not found' });
+    const path = req.url?.split('?')[0] ?? '';
+    if (approvalSecret && (path === '/drafts' || path.startsWith('/drafts/'))) {
+      // Its own secret: whatever submits messages must not be able to approve replies.
+      if (!hasSecret(req, 'x-approval-secret', approvalSecret)) return send(res, 401, { error: 'wrong or missing secret' });
+      if (!drafts) return send(res, 503, { error: 'the database is not configured' });
+      return handleDrafts(req, res, path, drafts).catch((err: Error) => {
+        console.error(`draft request failed: ${err.message}`);
+        if (!res.headersSent) send(res, 502, { error: 'database unavailable, please retry' });
+      });
+    }
+    if (path !== '/webhook/message') return send(res, 404, { error: 'not found' });
     if (req.method !== 'POST') return send(res, 405, { error: 'use POST' });
-    if (!timingSafeEqual(digest(String(req.headers['x-webhook-secret'] ?? '')), expected)) {
-      return send(res, 401, { error: 'wrong or missing secret' });
-    }
-    if (!/^application\/json\b/i.test(req.headers['content-type'] ?? '')) {
-      return send(res, 415, { error: 'send application/json' });
-    }
+    if (!hasSecret(req, 'x-webhook-secret', options.secret)) return send(res, 401, { error: 'wrong or missing secret' });
+    const json = await readJson(req, res);
+    if (!json) return;
 
-    const text = await readBody(req);
-    if (text === null) return send(res, 413, { error: 'message is too large' });
-
-    let json: unknown;
-    try {
-      json = JSON.parse(text);
-    } catch {
-      return send(res, 400, { error: 'invalid JSON' });
-    }
-    const parsed = MessageSchema.safeParse(json);
+    const parsed = MessageSchema.safeParse(json.value);
     if (!parsed.success) {
       const problems = parsed.error.issues.map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`);
       return send(res, 400, { error: 'invalid message', problems });

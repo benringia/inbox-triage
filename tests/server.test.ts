@@ -141,3 +141,9 @@ test('an unwritable log uses up no cap and calls no model', async (t) => {
   assert.equal(app.provider.calls, 0);
   assert.equal((await readdir(dataDir)).some((f) => f.startsWith('webhook-count')), false);
 });
+
+test('NUL characters are removed, since the database cannot store them', async (t) => {
+  const app = await start(t);
+  const run = await (await app.post({ from: { name: 'M\u0000', email: 'a@b.com' }, subject: 'S\u0000', body: 'Hi\u0000 there' })).json();
+  assert.deepEqual([run.email.from.name, run.email.subject, run.email.body], ['M', 'S', 'Hi there']);
+});
