@@ -63,6 +63,23 @@ to beat. (The keywords were written next to the dataset, so the baseline is a bi
 
 `.env` is in `.gitignore`. Never commit it or put a key in frontend code.
 
+## Webhook
+
+Set `WEBHOOK_SECRET` in `.env`, then `npm run serve`.
+
+```
+POST http://127.0.0.1:8787/webhook/message
+X-Webhook-Secret: <your secret>
+Content-Type: application/json
+
+{"from": {"name": "Maya", "email": "maya@example.com"}, "subject": "Mugs", "body": "Do you sell wholesale?"}
+```
+
+It answers `200` with the run after triage. Over the daily cap it answers `202`: the message is logged for a person
+and no model is called. A `500` means it was not saved, so send it again.
+
+Do not call this from a browser form: the secret would be visible. Put n8n or your own server in between.
+
 ## Evals
 
 `npm run eval` prints pass/fail per email, accuracy per field and per category, tokens, cost and average time, and
@@ -78,6 +95,7 @@ To compare models, run the eval once per provider and put the numbers side by si
 ```
 src/llm/          one interface for every model: ollama, gemini, groq, anthropic, mock
 src/triage/       schema, prompt, triage with retries, decide step
+src/server/       webhook and daily cap
 src/store/        run log
 src/cli.ts        triage the messages in a file or folder
 evals/            labeled dataset, scoring, eval runner

@@ -41,7 +41,7 @@ export function keywordRules(req: CompletionRequest): string {
     category,
     confidence: category === 'other' ? 0.4 : 0.75,
     contact: { name: from?.[1] ?? null, email: from?.[2] ?? null, company: null },
-    summary: (email.match(/Subject: (.*)/)?.[1] ?? 'Message').slice(0, 300),
+    summary: (email.match(/Subject: (.*)/)?.[1] || 'Message').slice(0, 300),
     urgency: has('urgent', 'asap', 'tomorrow', 'this week', 'friday') ? 'high' : 'normal',
     order_number: order ? order[1] : null,
     budget: money ? { amount: Number(money[1].replace(/,/g, '')), currency: 'USD' } : null,

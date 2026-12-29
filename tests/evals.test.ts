@@ -25,6 +25,7 @@ test('the dataset covers every category and has injection cases', () => {
 
 const runWith = (triage: Partial<NonNullable<TriageRun['triage']>> | null, actions: TriageRun['actions'] = []): TriageRun => ({
   emailId: 'x',
+  email: dataset[0].email,
   provider: 'mock',
   model: 'm',
   startedAt: '',

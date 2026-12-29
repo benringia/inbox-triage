@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { MockProvider } from '../src/llm/mock.ts';
 import { RetryableError, type LLMProvider } from '../src/llm/types.ts';
 import type { Email, Triage } from '../src/triage/schema.ts';
-import { extractJson, parseTriage, triageEmail } from '../src/triage/triage.ts';
+import { extractJson, parseTriage, heldRun, triageEmail } from '../src/triage/triage.ts';
 
 const email: Email = {
   id: 't-1',
@@ -94,4 +94,20 @@ test('cost is unknown for a paid model with no price, zero for local', async () 
   const paid: LLMProvider = { name: 'anthropic', model: 'some-model', complete: async () => ({ text: JSON.stringify(good), usage: { inputTokens: 100, outputTokens: 50 }, ms: 1 }) };
   assert.equal((await triageEmail(email, paid, { sleep: noWait })).costUsd, null);
   assert.equal((await triageEmail(email, new MockProvider(() => JSON.stringify(good)), { sleep: noWait })).costUsd, 0);
+});
+
+test('each run keeps the email, so a held message can still be handled', async () => {
+  const email = { id: 'h-1', from: { email: 'a@b.com' }, subject: 's', body: 'Hello', receivedAt: '2026-12-29T10:00:00Z' };
+  let calls = 0;
+  const provider = new MockProvider(() => {
+    calls += 1;
+    return '{}';
+  });
+  const run = heldRun(email, provider, 'daily request cap reached');
+  assert.equal(calls, 0);
+  assert.equal(run.status, 'needs_review');
+  assert.equal(run.reviewReason, 'daily request cap reached');
+  assert.deepEqual(run.email, email);
+  assert.deepEqual(run.actions.map((a) => a.type), ['flag']);
+  assert.deepEqual((await triageEmail(email, new MockProvider())).email, email);
 });

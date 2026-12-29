@@ -23,13 +23,13 @@ Reply with only a JSON object, no other text, in this shape:
 
 export function buildUserPrompt(email: Email): string {
   const from = email.from.name ? `${email.from.name} <${email.from.email}>` : email.from.email;
-  return `<email>
-From: ${from}
+  const text = `From: ${from}
 Subject: ${email.subject}
 Received: ${email.receivedAt}
 
-${email.body}
-</email>`;
+${email.body}`;
+  // Message text must not be able to close the wrapper and pose as instructions.
+  return `<email>\n${text.replace(/<\s*\/?\s*email\s*>/gi, '[email tag]')}\n</email>`;
 }
 
 export function buildRepairPrompt(previousOutput: string, problem: string): string {

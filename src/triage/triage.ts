@@ -17,6 +17,8 @@ export interface Step {
 
 export interface TriageRun {
   emailId: string;
+  /** What the model saw. Kept so a held message can still be handled. */
+  email: Email;
   provider: string;
   model: string;
   startedAt: string;
@@ -68,6 +70,28 @@ export function parseTriage(text: string): { ok: true; triage: Triage } | { ok: 
   return { ok: true, triage: result.data };
 }
 
+function emptyRun(email: Email, provider: LLMProvider): TriageRun {
+  return {
+    emailId: email.id,
+    email,
+    provider: provider.name,
+    model: provider.model,
+    startedAt: new Date().toISOString(),
+    status: 'needs_review',
+    triage: null,
+    actions: [],
+    steps: [],
+    usage: { inputTokens: 0, outputTokens: 0 },
+    costUsd: 0,
+    ms: 0,
+  };
+}
+
+/** A run for a message that goes straight to a person, with no model call. */
+export function heldRun(email: Email, provider: LLMProvider, reason: string): TriageRun {
+  return { ...emptyRun(email, provider), reviewReason: reason, actions: decideActions(email, null, reason) };
+}
+
 export async function triageEmail(email: Email, provider: LLMProvider, options: TriageOptions = {}): Promise<TriageRun> {
   const minConfidence = options.minConfidence ?? 0.7;
   const maxRetries = options.maxRetries ?? 2;
@@ -76,17 +100,8 @@ export async function triageEmail(email: Email, provider: LLMProvider, options: 
   const steps: Step[] = [];
 
   const run: TriageRun = {
-    emailId: email.id,
-    provider: provider.name,
-    model: provider.model,
-    startedAt: new Date().toISOString(),
-    status: 'needs_review',
-    triage: null,
-    actions: [],
+    ...emptyRun(email, provider),
     steps,
-    usage: { inputTokens: 0, outputTokens: 0 },
-    costUsd: 0,
-    ms: 0,
   };
 
   const finish = (status: TriageRun['status'], triage: Triage | null, reviewReason?: string): TriageRun => {
