@@ -1,6 +1,7 @@
 import { createRouter, createWebHashHistory } from 'vue-router';
 import { live } from './data/source.ts';
 import ApprovalsView from './views/ApprovalsView.vue';
+import DecidedView from './views/DecidedView.vue';
 import EmailsView from './views/EmailsView.vue';
 import EmailView from './views/EmailView.vue';
 import HomeView from './views/HomeView.vue';
@@ -18,6 +19,8 @@ export const router = createRouter({
           { path: '/report', component: ScoresView, meta: { title: 'Report card' } },
         ]),
     { path: '/approve', component: ApprovalsView, meta: { title: 'To approve' } },
+    { path: '/sent', component: DecidedView, props: { kind: 'approved' }, meta: { title: 'Sent' } },
+    { path: '/rejected', component: DecidedView, props: { kind: 'rejected' }, meta: { title: 'Rejected' } },
     { path: '/emails', component: EmailsView, meta: { title: 'All emails' } },
     { path: '/emails/:id', component: EmailView, props: true, meta: { title: 'One email' } },
     { path: '/:rest(.*)*', redirect: '/' },

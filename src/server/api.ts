@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { DraftStore } from '../store/drafts.ts';
 import type { RunStore } from '../store/runs.ts';
 import { SESSION_SECONDS, type Auth } from './auth.ts';
-import { handleDrafts } from './drafts.ts';
+import { handleDrafts, sendHistory } from './drafts.ts';
 import { readJson, send } from './httpUtil.ts';
 import { handleOwnerOutbox, type Sending } from './outbox.ts';
 
@@ -57,6 +57,7 @@ export async function handleApi(
   if (path === '/api/drafts' || path.startsWith('/api/drafts/')) return handleDrafts(req, res, path.slice('/api'.length), drafts, Boolean(sending));
   if (path === '/api/outbox' || path.startsWith('/api/outbox/')) return handleOwnerOutbox(req, res, path.slice('/api'.length), sending, now);
   if (req.method !== 'GET') return send(res, 405, { error: 'use GET' });
+  if (path === '/api/history') return sendHistory(res, drafts, Boolean(sending));
   if (path === '/api/session') return send(res, 200, { ok: true });
   if (path === '/api/runs') return send(res, 200, { runs: await runs.list() });
   const id = RUN_PATH.exec(path)?.[1];

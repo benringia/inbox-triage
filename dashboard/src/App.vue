@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import LoginView from './views/LoginView.vue';
+import { inProgress } from './data/history.ts';
 import { useRoute } from 'vue-router';
-import { drafts, live, logOut, notice, problem, refresh, sending, session, unreachable, toApprove } from './data/source.ts';
+import { drafts, history, live, logOut, notice, problem, refresh, sending, session, unreachable, toApprove } from './data/source.ts';
 
 const route = useRoute();
 const main = ref<HTMLElement>();
 // The report card scores made-up emails, so it belongs to the demo only.
 const links = [
   { to: '/approve', text: 'To approve', icon: 'M4 12.5l5 5L20 6.5' },
+  { to: '/sent', text: 'Sent', icon: 'M21 4L3 11l7 3 3 7zM10 14l11-10' },
+  { to: '/rejected', text: 'Rejected', icon: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5' },
   { to: '/emails', text: 'All emails', icon: 'M4 6h16v12H4zM4 7l8 6 8-6' },
   ...(live ? [] : [{ to: '/report', text: 'Report card', icon: 'M5 20V10M12 20V4M19 20v-7' }]),
 ];
@@ -17,6 +20,7 @@ const note = computed(() => {
   return sending.value ? 'Live. Approving sends the reply from your Gmail.' : 'Live. Approving records your choice; nothing is sent.';
 });
 const active = computed(() => links.findIndex((link) => route.path.startsWith(link.to)));
+const onTheWay = computed(() => history.value.filter(inProgress).length);
 const done = computed(() => drafts.value.length - toApprove.value.length);
 // The ring's circle has a circumference of 100, so the dash length is the percentage.
 const percent = computed(() => (drafts.value.length ? (100 * done.value) / drafts.value.length : 0));
@@ -42,26 +46,29 @@ const focusPage = () => {
       </RouterLink>
 
       <nav aria-label="Main" class="fixed inset-x-0 bottom-0 z-10 bg-rail px-2 py-2 lg:static lg:mt-4 lg:p-0">
-        <div class="relative grid lg:grid-cols-1" :class="links.length === 3 ? 'grid-cols-3' : 'grid-cols-2'">
+        <div class="relative grid grid-cols-[repeat(var(--n),minmax(0,1fr))] lg:grid-cols-1" :style="{ '--n': links.length }">
           <span
             v-show="active >= 0"
             aria-hidden="true"
-            class="absolute left-0 top-0 h-full translate-x-[calc(var(--i)*100%)] rounded-xl bg-white/15 transition-transform duration-300 ease-out-soft lg:h-12 lg:w-full lg:translate-x-0 lg:translate-y-[calc(var(--i)*100%)]"
-            :class="links.length === 3 ? 'w-1/3' : 'w-1/2'"
+            class="absolute left-0 top-0 h-full w-[calc(100%/var(--n))] translate-x-[calc(var(--i)*100%)] rounded-xl bg-white/15 transition-transform duration-300 ease-out-soft lg:h-12 lg:w-full lg:translate-x-0 lg:translate-y-[calc(var(--i)*100%)]"
             :style="{ '--i': active }"
           />
           <RouterLink
             v-for="(link, i) in links"
             :key="link.to"
             :to="link.to"
-            class="group relative flex h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-1 text-sm font-semibold transition-colors lg:justify-start lg:gap-2 lg:px-3 lg:text-base"
+            :data-tab="link.to"
+            class="group relative flex h-14 flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-xl px-1 text-xs font-semibold transition-colors lg:h-12 lg:flex-row lg:justify-start lg:gap-2 lg:px-3 lg:text-base"
             :class="active === i ? 'text-white' : 'text-white/65 hover:text-white'"
             :aria-current="active === i ? 'page' : undefined"
           >
-            <svg aria-hidden="true" viewBox="0 0 24 24" class="hidden size-5 fill-none stroke-current stroke-2 transition-transform group-hover:scale-120 sm:block" stroke-linecap="round" stroke-linejoin="round"><path :d="link.icon" /></svg>
+            <svg aria-hidden="true" viewBox="0 0 24 24" class="size-5 fill-none stroke-current stroke-2 transition-transform group-hover:scale-120" stroke-linecap="round" stroke-linejoin="round"><path :d="link.icon" /></svg>
             {{ link.text }}
-            <span v-if="link.to === '/approve' && toApprove.length" :key="toApprove.length" class="pop rounded-md bg-mark px-1.5 text-sm font-bold text-ink lg:ml-auto">
+            <span v-if="link.to === '/approve' && toApprove.length" :key="toApprove.length" class="pop absolute right-1 top-1 rounded-md bg-mark px-1.5 text-xs font-bold text-ink lg:static lg:ml-auto lg:text-sm">
               {{ toApprove.length }}
+            </span>
+            <span v-if="link.to === '/sent' && onTheWay" class="status-busy absolute right-1 top-1 rounded-md bg-mark px-1.5 text-xs font-bold text-ink lg:static lg:ml-auto lg:text-sm">
+              {{ onTheWay }}<span class="sr-only"> on the way</span>
             </span>
           </RouterLink>
         </div>

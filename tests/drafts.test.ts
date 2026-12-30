@@ -28,6 +28,7 @@ const draft = (changes: Partial<DraftRow> = {}): DraftRow => ({
 function memoryStore(row: DraftRow): DraftStore & { row: DraftRow } {
   const store = {
     row,
+    listDecided: async () => [],
     list: async () => (store.row.status === 'pending_approval' ? [store.row] : []),
     get: async (id: string) => (id === store.row.id ? { ...store.row } : null),
     update: async (id: string, revision: number | undefined, changes: Partial<DraftRow>) => {
@@ -152,7 +153,7 @@ test('a database failure is 502 and does not leak details', async (t) => {
   const down = async () => {
     throw new Error('Supabase HTTP 500: internal detail');
   };
-  const { call } = await start(t, { drafts: { list: down, get: down, update: down } });
+  const { call } = await start(t, { drafts: { list: down, listDecided: down, get: down, update: down } });
   const res = await call('/drafts');
   assert.equal(res.status, 502);
   assert.doesNotMatch(JSON.stringify(res.body), /internal detail/);
@@ -193,4 +194,15 @@ test('the approval queue does not ask for the sending columns', async (t) => {
   await store.list();
   await store.get(ID);
   for (const call of fetchMock.mock.calls) assert.doesNotMatch(String(call.arguments[0]), /send_|sent_at|decided_at/);
+});
+
+test('the store lists decided replies, newest first, asking for send columns only when sending', async (t) => {
+  const fetchMock = t.mock.method(globalThis, 'fetch', async () => new Response('[]'));
+  const store = createDraftStore('https://x.supabase.co', 'sb_secret_k');
+  await store.listDecided(false);
+  await store.listDecided(true);
+  const [off, on] = fetchMock.mock.calls.map((call) => String(call.arguments[0]));
+  assert.match(off!, /status=in\.\(approved,rejected\)&.*decided_at.*order=decided_at\.desc&limit=100$/);
+  assert.doesNotMatch(off!, /send_state|sent_at/);
+  assert.match(on!, /send_state.*sent_at|sent_at.*send_state/);
 });

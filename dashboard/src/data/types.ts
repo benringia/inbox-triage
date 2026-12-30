@@ -16,6 +16,10 @@ export interface Draft {
   revision: number;
   /** Live only: the address was typed into the contact form. */
   fromForm?: boolean;
+  /** Set once decided. `sendState` is null when the reply was never queued to send. */
+  decidedAt?: string | null;
+  sendState?: 'queued' | 'sending' | 'sent' | 'failed' | 'checked' | 'cancelled' | null;
+  sentAt?: string | null;
   /** The email being answered, sent with live drafts in case its run is not in the list. */
   email?: { from: { name?: string; email: string }; subject: string; body: string };
 }
@@ -60,6 +64,8 @@ export interface DataSource {
   listRuns(): Promise<Run[]>;
   getRun(id: string): Promise<Run | null>;
   listDrafts(): Promise<Draft[]>;
+  /** Approved and rejected replies, newest decision first. */
+  listHistory(): Promise<Draft[]>;
   approve(id: string, revision: number, confirmWarnings: boolean): Promise<Decision>;
   reject(id: string): Promise<Decision>;
   edit(id: string, revision: number, changes: { subject: string; body: string }): Promise<Decision>;

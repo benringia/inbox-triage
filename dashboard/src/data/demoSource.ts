@@ -11,6 +11,13 @@ export function createDemoSource(data: DemoData): DataSource {
     ),
   );
 
+  // Newest first. A reload forgets it, like the drafts.
+  const history: Draft[] = [];
+  const record = (draft: Draft, status: 'approved' | 'rejected') => {
+    Object.assign(draft, { status, decidedAt: new Date().toISOString() });
+    history.unshift(draft);
+  };
+
   const decide = (id: string, revision: number | undefined, change: (draft: Draft) => Decision | void): Decision => {
     const draft = drafts.find((d) => d.id === id);
     if (!draft) return { ok: false, reason: 'not-found' };
@@ -24,15 +31,16 @@ export function createDemoSource(data: DemoData): DataSource {
     listRuns: async () => data.runs,
     getRun: async (id) => data.runs.find((run) => run.emailId === id) ?? null,
     listDrafts: async () => drafts.map((draft) => ({ ...draft })),
+    listHistory: async () => history.map((draft) => ({ ...draft })),
     scores: async () => data.scores,
     approve: async (id, revision, confirmWarnings) =>
       decide(id, revision, (draft) => {
         if (!confirmWarnings && checkDraft(`${draft.subject}\n${draft.body}`).length) return { ok: false, reason: 'confirm-warnings' };
-        draft.status = 'approved';
+        record(draft, 'approved');
       }),
     reject: async (id) =>
       decide(id, undefined, (draft) => {
-        draft.status = 'rejected';
+        record(draft, 'rejected');
       }),
     edit: async (id, revision, { subject, body }) =>
       decide(id, revision, (draft) => {

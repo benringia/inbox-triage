@@ -43,9 +43,17 @@ const view = (draft: DraftRow) => ({
   category: draft.runs?.category ?? null,
   reviewReason: draft.runs?.review_reason ?? null,
   original: draft.runs?.email ?? null,
+  decidedAt: draft.decided_at ?? null,
+  sendState: draft.send_state ?? null,
+  sentAt: draft.sent_at ?? null,
 });
 
 const notPending = { error: 'the draft was already decided or has changed: list it again' };
+
+/** What was decided, for the dashboard. */
+export async function sendHistory(res: ServerResponse, store: DraftStore, sending: boolean): Promise<void> {
+  send(res, 200, { drafts: (await store.listDecided(sending)).map(view) });
+}
 
 /** Routes under /drafts. They record what a person decided; with `queue`, an approval also queues the reply. */
 export async function handleDrafts(req: IncomingMessage, res: ServerResponse, path: string, store: DraftStore, queue: boolean): Promise<void> {

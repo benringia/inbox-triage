@@ -70,8 +70,24 @@
 :is(.swap, .sent, .binned)-leave-active { transition: opacity 220ms, transform 220ms ease-in; }
 :is(.swap, .sent, .binned)-enter-from { opacity: 0; transform: translateY(18px); }
 .swap-leave-to { opacity: 0; transform: translateY(-10px); }
-.sent-leave-to { opacity: 0; transform: translateX(120px); }
-.binned-leave-to { opacity: 0; transform: translateY(60px) scale(0.94) rotate(-2deg); }
+.sent-leave-to { opacity: 0; transform: translate(-40px, -30px) scale(0.72) skewX(-8deg); }
+/* Crumples: the card's edges fold in as it drops. Both shapes need the same number of points. */
+.binned-leave-active { transition: opacity 320ms, transform 320ms ease-in, clip-path 320ms ease-in !important; }
+.binned-leave-from { clip-path: polygon(0 0, 50% 0, 100% 0, 100% 50%, 100% 100%, 50% 100%, 0 100%, 0 50%); }
+.binned-leave-to { opacity: 0; transform: translateY(70px) scale(0.6) rotate(-7deg); clip-path: polygon(18% 22%, 47% 6%, 80% 20%, 68% 48%, 86% 82%, 52% 70%, 12% 88%, 28% 52%); }
+
+/* Thrown from the reply card to its tab: see effects/fly.ts. */
+.flyer { position: fixed; left: 0; top: 0; z-index: 50; width: 56px; height: 56px; margin: -28px 0 0 -28px; pointer-events: none; filter: drop-shadow(0 8px 10px rgb(23 26 53 / 0.3)); }
+.flyer::before { content: ''; position: absolute; inset: 0; }
+.flyer-plane::before { background: linear-gradient(135deg, #8b9bff, var(--color-brand)); clip-path: polygon(0 42%, 100% 0, 68% 100%, 46% 70%, 34% 86%, 34% 60%); }
+.flyer-ball::before { background: linear-gradient(150deg, #fff 30%, #c9cbdd 55%, #f2f3f9 70%, #b9bcd2); clip-path: polygon(22% 8%, 52% 0, 80% 14%, 100% 44%, 88% 74%, 62% 100%, 30% 92%, 4% 68%, 0 34%); }
+
+/* A reply still on its way. */
+.status { display: inline-flex; align-items: center; gap: 0.4rem; }
+.status-busy { animation: breathe 1.4s ease-in-out infinite; }
+.bob { width: 14px; height: 14px; background: currentColor; clip-path: polygon(0 42%, 100% 0, 68% 100%, 46% 70%, 34% 86%, 34% 60%); animation: bob 0.9s ease-in-out infinite alternate; }
+@keyframes breathe { 50% { opacity: 0.65; } }
+@keyframes bob { from { transform: translate(-2px, 2px); } to { transform: translate(3px, -3px); } }
 
 .list-enter-active, .list-leave-active, .list-move { transition: opacity 220ms, transform 260ms var(--ease-out-soft); }
 .list-enter-from, .list-leave-to { opacity: 0; transform: translateX(-12px); }

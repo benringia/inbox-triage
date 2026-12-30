@@ -20,6 +20,8 @@ export interface DraftRow {
 
 export interface DraftStore {
   list(): Promise<DraftRow[]>;
+  /** Approved and rejected drafts, newest decision first, at most 100. */
+  listDecided(sending: boolean): Promise<DraftRow[]>;
   get(id: string): Promise<DraftRow | null>;
   /** Changes a pending draft, at that revision if one is given. Null when no such draft matched. */
   update(id: string, revision: number | undefined, changes: Partial<DraftRow>): Promise<DraftRow | null>;
@@ -64,6 +66,8 @@ export function createDraftStore(url: string, key: string): DraftStore & OutboxS
       const atRevision = revision === undefined ? '' : `&revision=eq.${revision}`;
       return patch(`id=eq.${id}&status=eq.pending_approval${atRevision}`, changes);
     },
+    listDecided: (sending) =>
+      request(`status=in.(approved,rejected)&select=${sending ? SEND_COLUMNS : `${COLUMNS},decided_at`}&order=decided_at.desc&limit=100`),
     listSend: (states) =>
       request(`status=eq.approved&send_state=in.(${states.join(',')})&select=${SEND_COLUMNS}&order=decided_at.asc&limit=100`),
     move: (id, from, changes) => patch(`id=eq.${id}&send_state=in.(${from.join(',')})`, changes),

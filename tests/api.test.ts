@@ -27,6 +27,7 @@ const run = { emailId: 'web-1' } as TriageRun;
 
 async function start(t: TestContext, configured = true) {
   const drafts: DraftStore = {
+    listDecided: async () => [],
     list: async () => [row],
     get: async (id) => (id === ID ? row : null),
     update: async (_, __, changes) => ({ ...row, ...changes }),

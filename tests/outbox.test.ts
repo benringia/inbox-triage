@@ -45,6 +45,7 @@ function memoryStore(rows: DraftRow[]): DraftStore & OutboxStore & { rows: Draft
       Object.assign(found, changes);
       return { ...found };
     },
+    listDecided: async () => rows.filter((r) => r.status !== 'pending_approval').map((r) => ({ ...r })),
     listSend: async (states: SendState[]) => rows.filter((r) => r.status === 'approved' && r.send_state && states.includes(r.send_state)).map((r) => ({ ...r })),
     move: async (id, from, changes) => {
       const found = find(id);
@@ -292,4 +293,22 @@ test('a draft says whether it came from the contact form', async (t) => {
   await app.login();
   const { body } = await app.owner('/api/drafts');
   assert.deepEqual(body.drafts.map((d: { fromForm: boolean }) => d.fromForm), [false, true]);
+});
+
+test('the history lists approved and rejected replies with what happened to them', async (t) => {
+  const rows = [
+    row(0, { send_state: 'sent', sent_at: ago(1) }),
+    row(1, { status: 'rejected', send_state: null }),
+    row(2, { status: 'pending_approval', send_state: null }),
+  ];
+  const app = await start(t, rows);
+  assert.equal((await app.owner('/api/history')).status, 401);
+  await app.login();
+  const { body } = await app.owner('/api/history');
+  assert.deepEqual(
+    body.drafts.map((d: { id: string; status: string; sendState: string | null }) => [d.id, d.status, d.sendState]),
+    [[uuid(0), 'approved', 'sent'], [uuid(1), 'rejected', null]],
+  );
+  assert.equal(body.drafts[0].sentAt, ago(1));
+  assert.ok(body.drafts[0].decidedAt);
 });

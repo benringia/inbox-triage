@@ -34,12 +34,18 @@ const refreshOutbox = async () => {
   unsent.value = outbox.replies;
 };
 
+export const history = shallowRef<Draft[]>([]);
+export const refreshHistory = async () => {
+  history.value = await source.listHistory();
+};
+
 export const refreshDrafts = async () => {
-  [drafts.value] = await Promise.all([source.listDrafts(), refreshOutbox()]);
+  // The history is extra: a server too old to have it must not take the approval queue down with it.
+  [drafts.value] = await Promise.all([source.listDrafts(), refreshOutbox(), refreshHistory().catch(() => {})]);
 };
 
 export const settle = async (id: string, action: 'cancel' | 'checked') => {
-  const message = await settleReply(() => liveSource!.settle(id, action), refreshOutbox);
+  const message = await settleReply(() => liveSource!.settle(id, action), () => Promise.all([refreshOutbox(), refreshHistory()]));
   // After a lost session the login screen says what happened.
   if (message && session.value === 'in') problem.value = message;
 };

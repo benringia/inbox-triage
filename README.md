@@ -150,6 +150,9 @@ The live dashboard lists replies that did not go out as expected:
 - **Waiting to be sent:** n8n has not collected it for 10 minutes. You can cancel it. After 24 hours it is dropped.
 - **May not have been sent:** check the Gmail Sent folder. It is never sent again by itself; send it by hand if needed.
 
+The dashboard has a **Sent** page (each approved reply and whether Gmail took it) and a **Rejected** page, both with the
+latest 100 decisions.
+
 ## Approval queue
 
 Needs the database and `APPROVAL_SECRET`. Send it as `X-Approval-Secret`.

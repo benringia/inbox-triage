@@ -4,6 +4,7 @@ import { checkDraft } from '../../../src/triage/draftCheck.ts';
 import AvatarBadge from '../components/AvatarBadge.vue';
 import DraftReview from '../components/DraftReview.vue';
 import UnsentNotice from '../components/UnsentNotice.vue';
+import { fly } from '../effects/fly.ts';
 import { drafts, flushDecision, live, loaded, markSeen, runs, toApprove, waiting } from '../data/source.ts';
 import type { Draft } from '../data/types.ts';
 
@@ -53,13 +54,21 @@ watch(waiting, async (now) => {
   if (document.activeElement === document.body) focusReply();
 });
 
-const next = () => {
+// Moving on is when the decision is saved, so that is when the reply visibly leaves.
+const commit = () => {
+  if (waiting.value) {
+    const approved = waiting.value.message.includes('approved');
+    fly(approved ? 'plane' : 'ball', reply.value, document.querySelector(approved ? '[data-tab="/sent"]' : '[data-tab="/rejected"]'));
+  }
   flushDecision();
+};
+const next = () => {
+  commit();
   picked.value = '';
 };
 const pick = (id: string) => {
   move.value = 'swap';
-  flushDecision();
+  commit();
   picked.value = id;
 };
 const skip = () => {

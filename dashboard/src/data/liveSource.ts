@@ -83,6 +83,7 @@ export function createLiveSource(request: typeof fetch, onSignedOut: () => void)
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return ((await res.json()) as { run: Run }).run;
     },
+    listHistory: async () => (await read<{ drafts: ServerDraft[] }>('/api/history')).drafts.map(toDraft),
     listDrafts: async () => {
       const waiting = (await read<{ drafts: ServerDraft[] }>('/api/drafts')).drafts.map(toDraft);
       const ids = new Set(waiting.map((draft) => draft.id));
