@@ -13,7 +13,7 @@ const load = (file: string) => {
   return { text, flow: JSON.parse(text) as { nodes: Node[]; connections: Record<string, { main: { node: string }[][] }> } };
 };
 
-const FILES = ['contact-form.json', 'daily-summary.json', 'gmail-intake.json'];
+const FILES = ['contact-form.json', 'daily-summary.json', 'gmail-intake.json', 'send-replies.json'];
 const typeOf = (name: string) => name.split('.').pop();
 
 test('the workflow files hold no secrets and no Discord address', () => {
@@ -21,7 +21,7 @@ test('the workflow files hold no secrets and no Discord address', () => {
     const { text } = load(file);
     assert.doesNotMatch(text, /discord(app)?\.com\/api\/webhooks|sb_secret_|sb_publishable_|sk-ant-/i, file);
     // A secret header typed into the node would be saved in the file: it must come from an n8n credential.
-    assert.doesNotMatch(text, /x-webhook-secret|x-approval-secret/i, file);
+    assert.doesNotMatch(text, /x-webhook-secret|x-approval-secret|x-send-secret/i, file);
   }
 });
 
@@ -98,4 +98,50 @@ test('an email with no text or subject is still sent', () => {
   assert.equal(sent.body, '(no text in this email)');
   assert.equal(sent.subject, '');
   assert.equal(sent.from.name, '');
+});
+
+/** Runs one of the send workflow's expressions the way n8n would. */
+const evaluate = (expression: unknown, $json: unknown, $: unknown = undefined) => {
+  const source = String(expression);
+  assert.match(source, /^=\{\{.*\}\}$/s);
+  return new Function('$json', '$', `return ${source.slice(3, -2)}`)($json, $);
+};
+
+test('the send workflow claims, sends once through the Gmail API and reports', () => {
+  const { flow } = load('send-replies.json');
+  const nodes = flow.nodes as (Node & { retryOnFail?: boolean; onError?: string })[];
+  assert.deepEqual(nodes.map((node) => typeOf(node.type)), ['scheduleTrigger', 'httpRequest', 'splitOut', 'httpRequest', 'httpRequest']);
+  const [schedule, claim, split, gmail, report] = nodes;
+  assert.deepEqual(schedule!.parameters.rule, { interval: [{ field: 'minutes', minutesInterval: 1 }] });
+  assert.equal(claim!.parameters.url, 'http://127.0.0.1:8787/outbox/claim');
+  assert.equal(claim!.parameters.method, 'POST');
+  assert.equal(claim!.parameters.genericAuthType, 'httpHeaderAuth');
+  assert.equal(split!.parameters.fieldToSplitOut, 'replies');
+  assert.equal(gmail!.parameters.url, 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send');
+  assert.equal(gmail!.parameters.method, 'POST');
+  assert.equal(gmail!.parameters.nodeCredentialType, 'gmailOAuth2');
+  assert.equal(gmail!.retryOnFail, undefined, 'a retried send can send twice');
+  assert.equal(gmail!.onError, 'continueRegularOutput');
+  assert.equal(report!.parameters.genericAuthType, 'httpHeaderAuth');
+  assert.equal(report!.retryOnFail, true);
+});
+
+test('the send workflow keeps nothing that could be run again', () => {
+  const { settings } = load('send-replies.json').flow as unknown as { settings: Record<string, unknown> };
+  assert.equal(settings.saveDataSuccessExecution, 'none');
+  assert.equal(settings.saveDataErrorExecution, 'none');
+  assert.equal(settings.saveManualExecutions, false);
+  assert.equal(settings.saveExecutionProgress, false);
+});
+
+test('the send workflow sends the built email and reports whether Gmail took it', () => {
+  const nodes = load('send-replies.json').flow.nodes;
+  const body = (index: number, $json: unknown) => JSON.parse(evaluate(nodes[index]!.parameters.jsonBody, $json) as string);
+  assert.deepEqual(body(3, { raw: 'abc', threadId: null }), { raw: 'abc' });
+  assert.deepEqual(body(3, { raw: 'abc', threadId: 't1' }), { raw: 'abc', threadId: 't1' });
+  assert.deepEqual(body(4, { id: '18c2' }), { sent: true });
+  assert.deepEqual(body(4, { error: { message: 'no' } }), { sent: false });
+  assert.deepEqual(body(4, {}), { sent: false });
+  const $ = (name: string) => (assert.equal(name, 'One at a time'), { item: { json: { id: 'd1' } } });
+  assert.equal(evaluate(String(nodes[4]!.parameters.url).replace(/^=(.*)\{\{ (.*) \}\}(.*)$/, "={{ '$1' + $2 + '$3' }}"), {}, $), 'http://127.0.0.1:8787/outbox/d1/result');
 });
