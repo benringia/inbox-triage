@@ -26,7 +26,7 @@ Read PLAN.md for the full plan and README.md for setup. This file is the short v
 - The repeat-limit HTTP 500 is fixed: `qwen3:4b`'s chat template opens `<think>` even with thinking off, so JSON mode
   looped on blank lines. `llm/index.ts` ends Ollama `qwen3:` requests with a closed think block.
 - Latest full run, all 52 cases: `qwen3:4b` 79% (41/52), `mock` 54% (28/52). The dashboard demo uses this run.
-- Milestone 3 phase 1 (demo dashboard in `dashboard/`) is built. Phase 2 (login and live mode, `npm run live`) is built; owner login works on the real project (2026-12-29). Published 2026-12-29: https://benringia.github.io/inbox-triage/ (public repo benringia/inbox-triage; a push to main publishes). Portfolio page done (benringia.github.io/projects/automation/). Milestone 4 (n8n workflows in `n8n/`, `GET /summary`) is built, tested against a fake Discord; n8n is pinned to 1.123.113 (2.x needs Node 24). Write-up page live (benringia.github.io/projects/automation/inbox-triage/; words and numbers in that repo's `site/writeup.mjs`). Gmail intake (`n8n/gmail-intake.json`, `messageId` dedupe, 6000-character cut) works with a real test account (checked 2026-12-30). Nothing sends replies yet: approving only records the decision. Next: better scores.
+- Milestone 3 phase 1 (demo dashboard in `dashboard/`) is built. Phase 2 (login and live mode, `npm run live`) is built; owner login works on the real project (2026-12-29). Published 2026-12-29: https://benringia.github.io/inbox-triage/ (public repo benringia/inbox-triage; a push to main publishes). Portfolio page done (benringia.github.io/projects/automation/). Milestone 4 (n8n workflows in `n8n/`, `GET /summary`) is built, tested against a fake Discord; n8n is pinned to 1.123.113 (2.x needs Node 24). Write-up page live (benringia.github.io/projects/automation/inbox-triage/; words and numbers in that repo's `site/writeup.mjs`). Gmail intake (`n8n/gmail-intake.json`, `messageId` dedupe, 6000-character cut) works with a real test account (checked 2026-12-30). Sending approved replies is built (`n8n/send-replies.json`, `/outbox`, `SEND_SECRET`; design and plan in `docs/superpowers/`), off until set up, not yet tried with real mail. Next: better scores.
 
 ## Commands
 ```
@@ -53,7 +53,8 @@ Run `npm test` and `npm run typecheck` before calling any change done.
 - `evals/`: `dataset.json` (email + expected), `score.ts` (pure scoring), `run.ts` (runner, saves to `evals/results/`).
 
 ## Rules (don't break these)
-- Nothing is ever sent automatically. Replies are `draft_reply` with status `pending_approval`.
+- Nothing is sent without a person approving it. Replies are `draft_reply` with status `pending_approval`.
+- A claimed reply is never sent again automatically: unsure means the owner checks.
 - Reply and CRM addresses come from the email's own `from`, never from model output.
 - Email text is untrusted. Injection attempts are flagged and get no draft. Keep the two `inj-*` eval cases passing.
 - The model never gets the last word on actions: `decide.ts` stays plain code.

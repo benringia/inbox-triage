@@ -1,7 +1,7 @@
 # Inbox Triage Bot
 
 An AI automation bot for a small business inbox. It sorts each message (new lead, support, order issue, spam,
-other), pulls out the details, decides what to do, drafts a reply for a person to approve, and logs every run with
+other), pulls out the details, decides what to do, drafts a reply for a person to approve, sends it from Gmail once approved (off until you set it up), and logs every run with
 its tokens, cost and time. The demo business is Kiln & Tide, a made-up ceramics brand.
 
 **[Try the live demo](https://benringia.github.io/inbox-triage/)**: approve or reject the AI's replies to made-up
@@ -26,7 +26,7 @@ email -> triage (one LLM call, JSON checked by a schema)
 Safety built in:
 - A draft that mentions money, a discount, a refund or an approval carries a warning for the person approving it
   (English wording only).
-- Replies are drafts with status `pending_approval`. Nothing is sent on its own.
+- Replies are drafts with status `pending_approval`. Nothing is sent without a person approving it.
 - A reply always goes to the real sender address from the email, never an address the model wrote.
 - Email text is treated as untrusted data. A message that tries to instruct the bot is flagged and gets no reply.
 - Rate limits, timeouts and server errors are retried with backoff; if the model stays down, the message goes to a
@@ -113,7 +113,7 @@ and n8n are running.
 
 `n8n/gmail-intake.json` checks a Gmail inbox every minute and sends each new message to the webhook. Use a test
 account: every message is logged on disk (and copied to the database if you set one up), and n8n's Gmail sign-in asks
-for full mailbox access. Nothing is sent from the account.
+for full mailbox access. This workflow only reads; sending is the separate workflow below.
 
 1. Make a new Google account for testing.
 2. At console.cloud.google.com, signed in as that account: new project, enable the **Gmail API**, set up the OAuth
@@ -128,6 +128,28 @@ While the Google app is in testing, the sign-in lasts 7 days: open the credentia
 bot is down longer than the retries, that email is not sent again; it is still in Gmail. The same message is never
 triaged twice (`messageId`). The model reads the first 6000 characters; a longer email goes to a person.
 
+## Sending approved replies
+
+Off by default. With it on, approving a reply queues it, and `n8n/send-replies.json` sends it from Gmail within about a
+minute. It goes only to the address shown on the approval screen, in the same thread for a Gmail message (a new email
+for a contact form message). A sent email cannot be taken back, so test with your own address first.
+
+1. Set up the database, the approval queue and Gmail (above and below).
+2. `npx supabase db push` (adds three columns to `drafts`).
+3. In `.env` set `SEND_SECRET` (16+ characters, different from the other secrets). While testing, also set
+   `SEND_ONLY_TO` to your own address: replies to anyone else are then not sent. Restart the server.
+4. In n8n: import `send-replies.json`. In both bot nodes make a **Header Auth** credential: name `X-Send-Secret`, value
+   your `SEND_SECRET`. In **Send with Gmail** pick the Gmail credential. Import `gmail-intake.json` again, so new
+   messages keep their thread.
+5. Switch the workflow to Active.
+
+To turn sending off, switch the workflow to Inactive, or remove `SEND_SECRET` and restart. Replies approved before
+sending was on are never sent.
+
+The live dashboard lists replies that did not go out as expected:
+- **Waiting to be sent:** n8n has not collected it for 10 minutes. You can cancel it. After 24 hours it is dropped.
+- **May not have been sent:** check the Gmail Sent folder. It is never sent again by itself; send it by hand if needed.
+
 ## Approval queue
 
 Needs the database and `APPROVAL_SECRET`. Send it as `X-Approval-Secret`.
@@ -139,7 +161,7 @@ Needs the database and `APPROVAL_SECRET`. Send it as `X-Approval-Secret`.
 | `POST /drafts/:id/reject` | `{}` |
 | `POST /drafts/:id/edit` | `{"revision": 1, "subject": "...", "body": "..."}` (either or both) |
 
-Nothing is sent: approving records the decision. A `409` means the draft changed or was decided, so list it again.
+Approving records the decision, and queues the reply if sending is on. A `409` means the draft changed or was decided, so list it again.
 
 ## Database (optional)
 
@@ -176,7 +198,7 @@ cd dashboard
 npm run live
 ```
 
-Open the address it prints. Approving records your choice and sends nothing. The login lasts 8 hours, or until the
+Open the address it prints. Approving records your choice, and sends the reply if sending is on. The login lasts 8 hours, or until the
 server restarts.
 
 ## Evals
