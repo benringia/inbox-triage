@@ -1,3 +1,5 @@
+export const MONEY_PATTERN = /[$£€]\s?\d[\d,.]*\d|[$£€]\s?\d|\b(USD|EUR|GBP)\s?\d[\d,.]*|\d[\d,.]*\s?(USD|EUR|GBP|dollars|euros|pounds)\b/gi;
+
 /** Things a reply should not promise on its own. English only. */
 const CHECKS: [string, RegExp][] = [
   ['mentions a discount', /\bdiscount\w*/gi],
@@ -6,7 +8,7 @@ const CHECKS: [string, RegExp][] = [
   ['mentions something free', /(?<!feel |-)\bfree\b/gi],
   ['mentions an approval', /\b(pre-)?(approved|authori[sz]ed)\b/gi],
   ['mentions a percentage', /\d+(\.\d+)?\s?%/g],
-  ['mentions an amount of money', /[$£€]\s?\d[\d,.]*\d|[$£€]\s?\d|\b(USD|EUR|GBP)\s?\d[\d,.]*|\d[\d,.]*\s?(USD|EUR|GBP|dollars|euros|pounds)\b/gi],
+  ['mentions an amount of money', MONEY_PATTERN],
 ];
 
 const CURRENCIES: Record<string, string> = { $: 'USD', '£': 'GBP', '€': 'EUR', usd: 'USD', eur: 'EUR', gbp: 'GBP', dollars: 'USD', euros: 'EUR', pounds: 'GBP' };
@@ -29,8 +31,7 @@ const matches = (text: string, listed: ReadonlySet<string>) =>
 
 /** The amounts written in the shop's information, which a reply may quote without a warning. */
 export function listedAmounts(info: string): Set<string> {
-  const [, pattern] = CHECKS.find(([warning]) => warning === MONEY)!;
-  return new Set([...info.matchAll(pattern)].map((m) => amount(m[0])));
+  return new Set([...info.matchAll(MONEY_PATTERN)].map((m) => amount(m[0])));
 }
 
 export interface Risk {

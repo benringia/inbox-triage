@@ -7,8 +7,8 @@ its tokens, cost and time. The demo business is Kiln & Tide, a made-up ceramics 
 **[Try the live demo](https://benringia.github.io/inbox-triage/)**: approve or reject the AI's replies to made-up
 emails. No login, nothing is sent.
 
-On 52 labeled emails, the local model (`qwen3:4b`) gets 81% completely right (42), against 54% for plain keyword rules
-(28). The rules were written next to the first 36 emails; on the 16 added later they get 5, the model 13. The misses
+On 52 labeled emails, the local model (`qwen3:4b`) gets 79% completely right (41), against 54% for plain keyword rules
+(28). The rules were written next to the first 36 emails; on the 16 added later they get 5, the model 12. The misses
 are shown in the demo's report card.
 
 The plan and milestones are in [PLAN.md](PLAN.md).
@@ -38,10 +38,16 @@ Replies are written from [shop/info.md](shop/info.md): prices, shipping, lead ti
 here). Edit the text, keep it under 1500 characters, and restart the server. The demo dashboard reads the same file
 when it is built. With no file, the bot promises no prices.
 
-An amount listed in the file needs no tick before approving. Any other amount does, including a total the model worked
-out. Known limits of the small local model: it can quote a listed price for the wrong item, which is not caught, it does not
-reliably follow rules with a condition, such as free shipping over a certain total, and it sometimes adds up a total
-and gets it wrong. A total is not a listed amount, so it needs a tick: check the sum.
+For a sales or support email about an order, the model only says which items and how many. Plain code takes the prices from the `- Name: $N` lines of
+the file, adds them up, removes the model's own sentences about money and writes the price lines into the draft. If an
+item has no price, the draft is left as the model wrote it.
+
+An amount listed in the file needs no tick before approving. Any other amount does, including a computed total, since
+the items and quantities came from the model.
+
+Known limits of the small local model: it can pick the wrong item or quantity (the item names are printed, so check
+them), it can price a custom piece as the listed one, and it does not reliably follow rules with a condition, such as
+free shipping over a certain total. Shipping is not added to the total.
 
 ## Setup
 

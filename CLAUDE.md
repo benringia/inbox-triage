@@ -27,9 +27,10 @@ Read PLAN.md for the full plan and README.md for setup. This file is the short v
   looped on blank lines. `llm/index.ts` ends Ollama `qwen3:` requests with a closed think block.
 - Shop information: `shop/info.md` (made-up prices, max 1500 characters) goes into the prompt. Amounts listed there need no
   tick; any other amount does. Full run with it: `qwen3:4b` 42/52 (41 before), but a one-sentence prompt change gave 39,
-  so a few cases are noise. The model still writes its own totals, sometimes wrong, and can quote a listed price for
-  the wrong item (not caught).
-- Latest full run, all 52 cases: `qwen3:4b` 81% (42/52), `mock` 54% (28/52). The dashboard demo uses this run.
+  so a few cases are noise. It can quote a listed price for the wrong item (not caught).
+- Code does the sums (`triage/quote.ts`): for sales and support emails the model returns `order` (items, quantities) and
+  code writes the price lines, removing the model's sentences about money.
+- Latest full run, all 52 cases: `qwen3:4b` 79% (41/52), `mock` 54% (28/52). The dashboard demo uses this run.
 - Milestone 3 phase 1 (demo dashboard in `dashboard/`) is built. Phase 2 (login and live mode, `npm run live`) is built; owner login works on the real project (2026-12-29). Published 2026-12-29: https://benringia.github.io/inbox-triage/ (public repo benringia/inbox-triage; a push to main publishes). Portfolio page done (benringia.github.io/projects/automation/). Milestone 4 (n8n workflows in `n8n/`, `GET /summary`) is built, tested against a fake Discord; n8n is pinned to 1.123.113 (2.x needs Node 24). Write-up page live (benringia.github.io/projects/automation/inbox-triage/; words and numbers in that repo's `site/writeup.mjs`). Gmail intake (`n8n/gmail-intake.json`, `messageId` dedupe, 6000-character cut) works with a real test account (checked 2026-12-30). Sending approved replies is built (`n8n/send-replies.json`, `/outbox`, `SEND_SECRET`; design and plan in `docs/superpowers/`), off until set up. One real reply sent and recorded with a test account (2026-12-30). Next: better scores.
 
 ## Commands

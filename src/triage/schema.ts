@@ -23,6 +23,12 @@ export const TriageSchema = z.object({
     .nullable(),
   sentiment: z.enum(['positive', 'neutral', 'negative']),
   reply_draft: z.string().nullable(),
+  /** What the sender wants priced. Code does the sums, and a badly shaped order is dropped, not repaired. */
+  order: z
+    .array(z.object({ item: z.string().min(1), quantity: z.number().int().positive().max(100_000) }))
+    .max(20)
+    .nullish()
+    .catch(null),
   injection_detected: z.boolean(),
 });
 

@@ -4,6 +4,7 @@ import { decideActions, type Action } from './decide.ts';
 import { listedAmounts } from './draftCheck.ts';
 import { looksLikeInjection } from './injection.ts';
 import { buildRepairPrompt, buildUserPrompt, systemPrompt, MAX_EMAIL_CHARS } from './prompt.ts';
+import { withQuote } from './quote.ts';
 import { TriageSchema, type Email, type Triage } from './schema.ts';
 
 export interface Step {
@@ -154,6 +155,9 @@ export async function triageEmail(email: Email, provider: LLMProvider, options: 
   }
 
   const triage = { ...parsed.triage, injection_detected: parsed.triage.injection_detected || looksLikeInjection(email) };
+  // The model also lists the items of a complaint, where price lines would read as a new bill.
+  const buying = triage.category === 'new_lead' || triage.category === 'support';
+  if (buying && triage.reply_draft) triage.reply_draft = withQuote(triage.reply_draft, triage.order, options.shopInfo ?? '');
   const reasons = [
     ...(triage.confidence < minConfidence ? [`low confidence (${triage.confidence.toFixed(2)})`] : []),
     ...(email.body.length > MAX_EMAIL_CHARS ? [`long email: the AI read only the first ${MAX_EMAIL_CHARS} characters`] : []),

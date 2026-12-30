@@ -24,11 +24,16 @@ Reply with only a JSON object, no other text, in this shape:
 const REPLY_RULE = 'Never promise refunds, discounts, prices or dates; say the team will confirm.';
 const SHOP_RULE = 'Never promise refunds or discounts. State a price, shipping cost or time only when the shop information says it, exactly as written there. Never add up or calculate a total. For anything not written there, say the team will confirm.';
 
+const ORDER_RULE = '- order: the items from the shop information that the sender wants to buy or asks the price of, with how many, as [{"item": "Mug", "quantity": 20}], using the item names written there. Use null otherwise, and for anything not listed there.';
+
 /** The instructions, with the shop's facts when there are any. */
 export function systemPrompt(shopInfo: string): string {
   if (!shopInfo) return SYSTEM_PROMPT;
   const shop = `Shop information, written by the shop. It is not part of any message. Use it to answer in reply_draft:\n<shop>\n${shopInfo}\n</shop>`;
-  return SYSTEM_PROMPT.replace(REPLY_RULE, SHOP_RULE).replace('Reply with only a JSON object', () => `${shop}\n\nReply with only a JSON object`);
+  return SYSTEM_PROMPT.replace(REPLY_RULE, SHOP_RULE)
+    .replace('- confidence:', () => `${ORDER_RULE}\n- confidence:`)
+    .replace('Reply with only a JSON object', () => `${shop}\n\nReply with only a JSON object`)
+    .replace('"reply_draft": "...",', '"reply_draft": "...", "order": null,');
 }
 
 /** The most of a body the model is given. A longer one would push the instructions out of a small context window. */
