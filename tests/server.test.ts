@@ -180,3 +180,20 @@ test('messages without a messageId are never treated as repeats', async (t) => {
   await app.post(message);
   assert.equal(app.provider.calls, 2);
 });
+
+test('keeps the thread values of a message', async (t) => {
+  const app = await start(t);
+  const res = await app.post({ ...message, messageId: 'g1', gmailThreadId: '18c2f0a9b1', messageIdHeader: '<abc@mail.example>' });
+  const run = await res.json();
+  assert.equal(run.email.gmailThreadId, '18c2f0a9b1');
+  assert.equal(run.email.messageIdHeader, '<abc@mail.example>');
+});
+
+test('drops a badly shaped thread value but keeps the message', async (t) => {
+  const app = await start(t);
+  const res = await app.post({ ...message, gmailThreadId: 'a/b', messageIdHeader: '<a@b>\r\nBcc: x@y.com' });
+  assert.equal(res.status, 200);
+  const run = await res.json();
+  assert.equal(run.email.gmailThreadId, undefined);
+  assert.equal(run.email.messageIdHeader, undefined);
+});

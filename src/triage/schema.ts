@@ -35,6 +35,9 @@ export const EmailSchema = z.object({
   subject: z.string(),
   body: z.string(),
   receivedAt: z.string(),
+  /** Set for Gmail messages, so a reply can join the same thread. */
+  gmailThreadId: z.string().optional(),
+  messageIdHeader: z.string().optional(),
 });
 
 export type Email = z.infer<typeof EmailSchema>;

@@ -26,6 +26,9 @@ const MessageSchema = z.object({
   from: z.object({ name: oneLine(200).optional(), email: z.email().max(254) }),
   subject: oneLine(300).default(''),
   body: text.pipe(z.string().trim().min(1)),
+  // For threading a reply. A badly shaped value is dropped: it must never cost the message.
+  gmailThreadId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/).optional().catch(undefined),
+  messageIdHeader: z.string().regex(/^<[^<>\s]{1,500}>$/).optional().catch(undefined),
 });
 
 export interface AppOptions {
@@ -54,7 +57,7 @@ export function createApp(options: AppOptions): Server {
   const inFlight = new Set<string>();
 
   /** Saves, triages and logs one valid message, and answers the request. */
-  const accept = async (res: ServerResponse, id: string, message: Pick<Email, 'from' | 'subject' | 'body'>): Promise<void> => {
+  const accept = async (res: ServerResponse, id: string, message: Omit<Email, 'id' | 'receivedAt'>): Promise<void> => {
     const received = now();
     const email: Email = { id, ...message, receivedAt: received.toISOString() };
     // Before the cap: if the run cannot be saved, retries must not use up slots or model calls.

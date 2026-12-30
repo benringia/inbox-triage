@@ -78,11 +78,15 @@ test('the Gmail workflow reads the inbox and posts to the webhook with a credent
 test('the Gmail workflow sends a message the webhook accepts', () => {
   const sent = gmailBody({
     id: '18c2f0a9b1',
+    threadId: 't1',
+    messageId: '<abc@mail.example>',
     subject: `Hello\r\nthere ${'s'.repeat(400)}`,
     text: `  ${'b'.repeat(9000)}  `,
     from: { value: [{ address: 'maya@cafe.com', name: 'Maya\nTorres' }] },
   });
   assert.equal(sent.messageId, '18c2f0a9b1');
+  assert.equal(sent.gmailThreadId, 't1');
+  assert.equal(sent.messageIdHeader, '<abc@mail.example>');
   assert.deepEqual(sent.from, { name: 'Maya Torres', email: 'maya@cafe.com' });
   assert.equal(sent.subject.length, 300);
   assert.ok(!/[\r\n]/.test(sent.subject));

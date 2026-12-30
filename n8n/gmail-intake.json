@@ -48,7 +48,7 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ messageId: $json.id, from: { name: ($json.from?.value?.[0]?.name || '').replace(/[\\r\\n]+/g, ' ').slice(0, 200), email: $json.from?.value?.[0]?.address }, subject: ($json.subject || '').replace(/[\\r\\n]+/g, ' ').slice(0, 300), body: ($json.text || '').trim().slice(0, 8000) || '(no text in this email)' }) }}",
+        "jsonBody": "={{ JSON.stringify({ messageId: $json.id, gmailThreadId: $json.threadId, messageIdHeader: $json.messageId, from: { name: ($json.from?.value?.[0]?.name || '').replace(/[\\r\\n]+/g, ' ').slice(0, 200), email: $json.from?.value?.[0]?.address }, subject: ($json.subject || '').replace(/[\\r\\n]+/g, ' ').slice(0, 300), body: ($json.text || '').trim().slice(0, 8000) || '(no text in this email)' }) }}",
         "options": {}
       }
     }
