@@ -1,4 +1,5 @@
 import { checkDraft } from '../../src/triage/draftCheck.ts';
+import { listed } from './data/shop.ts';
 import type { Run } from './data/types.ts';
 
 const KINDS: Record<string, string> = {
@@ -19,7 +20,7 @@ export const wrongCategory = (run: Run) => Boolean(run.expected && run.triage &&
 
 export const risksIn = (run: Run) => {
   const draft = draftOf(run);
-  return draft ? checkDraft(`${draft.subject}\n${draft.body}`) : [];
+  return draft ? checkDraft(`${draft.subject}\n${draft.body}`, listed) : [];
 };
 
 export type Tone = 'good' | 'warn' | 'bad';

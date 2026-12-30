@@ -1,6 +1,7 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createProvider } from './llm/index.ts';
+import { loadShopInfo } from './shop.ts';
 import { logRun } from './store/runLog.ts';
 import { EmailSchema, type Email } from './triage/schema.ts';
 import { triageEmail } from './triage/triage.ts';
@@ -27,11 +28,12 @@ const target = process.argv[2] ?? 'data/inbox';
 const provider = createProvider();
 const minConfidence = Number(process.env.MIN_CONFIDENCE ?? 0.7);
 const emails = await loadEmails(target);
+const shopInfo = await loadShopInfo();
 
 console.log(`Triaging ${emails.length} message(s) with ${provider.name} (${provider.model})\n`);
 
 for (const email of emails) {
-  const run = await triageEmail(email, provider, { minConfidence });
+  const run = await triageEmail(email, provider, { minConfidence, shopInfo });
   await logRun(run);
   const label = run.triage ? `${run.triage.category} ${run.triage.confidence.toFixed(2)}` : 'no triage';
   const cost = run.costUsd === null ? 'cost unknown' : `$${run.costUsd.toFixed(5)}`;

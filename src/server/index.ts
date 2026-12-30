@@ -1,4 +1,5 @@
 import { createProvider } from '../llm/index.ts';
+import { loadShopInfo } from '../shop.ts';
 import { createDraftStore } from '../store/drafts.ts';
 import { saverFromEnv, supabaseFromEnv } from '../store/supabase.ts';
 import { syncRuns } from '../store/sync.ts';
@@ -39,6 +40,7 @@ if (!(minConfidence >= 0 && minConfidence <= 1)) {
   process.exit(1);
 }
 const provider = createProvider();
+const shopInfo = await loadShopInfo();
 const save = saverFromEnv();
 const supabase = supabaseFromEnv();
 
@@ -67,6 +69,7 @@ createApp({
   dailyCap,
   dataDir,
   minConfidence,
+  shopInfo,
   save,
   approvalSecret,
   drafts,

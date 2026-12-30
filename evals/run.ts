@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createProvider } from '../src/llm/index.ts';
+import { loadShopInfo } from '../src/shop.ts';
 import { triageEmail, type TriageRun } from '../src/triage/triage.ts';
 import { scoreCase, summarize, type CaseScore, type EvalCase } from './score.ts';
 
@@ -29,10 +30,11 @@ cases = cases.slice(0, limit);
 
 console.log(`Eval: ${cases.length} cases with ${provider.name} (${provider.model})\n`);
 
+const shopInfo = await loadShopInfo();
 const runs: TriageRun[] = [];
 const scores: CaseScore[] = [];
 for (const testCase of cases) {
-  const run = await triageEmail(testCase.email, provider, { minConfidence });
+  const run = await triageEmail(testCase.email, provider, { minConfidence, shopInfo });
   const score = scoreCase(testCase, run);
   runs.push(run);
   scores.push(score);

@@ -29,6 +29,7 @@ export async function handleApi(
   drafts: DraftStore,
   sending: Sending | undefined,
   now: Date,
+  listed: ReadonlySet<string>,
 ): Promise<void> {
   // Another website cannot add this header without a preflight, which is never allowed here.
   if (req.headers['x-dashboard'] !== '1') return send(res, 403, { error: 'dashboard requests only' });
@@ -54,10 +55,10 @@ export async function handleApi(
     res.setHeader('set-cookie', cookie('', 0));
     return send(res, 200, { ok: true });
   }
-  if (path === '/api/drafts' || path.startsWith('/api/drafts/')) return handleDrafts(req, res, path.slice('/api'.length), drafts, Boolean(sending));
+  if (path === '/api/drafts' || path.startsWith('/api/drafts/')) return handleDrafts(req, res, path.slice('/api'.length), drafts, Boolean(sending), listed);
   if (path === '/api/outbox' || path.startsWith('/api/outbox/')) return handleOwnerOutbox(req, res, path.slice('/api'.length), sending, now);
   if (req.method !== 'GET') return send(res, 405, { error: 'use GET' });
-  if (path === '/api/history') return sendHistory(res, drafts, Boolean(sending));
+  if (path === '/api/history') return sendHistory(res, drafts, Boolean(sending), listed);
   if (path === '/api/session') return send(res, 200, { ok: true });
   if (path === '/api/runs') return send(res, 200, { runs: await runs.list() });
   const id = RUN_PATH.exec(path)?.[1];

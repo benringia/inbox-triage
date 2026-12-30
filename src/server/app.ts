@@ -8,6 +8,7 @@ import { isLogged, logRun, prepareLog } from '../store/runLog.ts';
 import type { SaveRun } from '../store/supabase.ts';
 import type { Email } from '../triage/schema.ts';
 import { heldRun, triageEmail, type TriageRun } from '../triage/triage.ts';
+import { listedAmounts } from '../triage/draftCheck.ts';
 import { handleApi, type Dashboard } from './api.ts';
 import { createDailyCap } from './dailyCap.ts';
 import { handleDrafts } from './drafts.ts';
@@ -38,6 +39,8 @@ export interface AppOptions {
   dailyCap: number;
   dataDir: string;
   minConfidence?: number;
+  /** Prices and facts a reply may quote (shop/info.md). */
+  shopInfo?: string;
   /** Copies a logged run to the database. */
   save?: SaveRun;
   /** The /drafts routes exist only when this is set. */
@@ -54,6 +57,8 @@ export interface AppOptions {
 export function createApp(options: AppOptions): Server {
   const { provider, dataDir, minConfidence, sleep } = options;
   const now = options.now ?? (() => new Date());
+  const shopInfo = options.shopInfo ?? '';
+  const listed = listedAmounts(shopInfo);
   const takeSlot = createDailyCap(dataDir, options.dailyCap);
   const { approvalSecret, drafts, dashboard, sending } = options;
   /** Ids being triaged now: they are not in the log yet. */
@@ -72,7 +77,7 @@ export function createApp(options: AppOptions): Server {
     if (!allowed) {
       run = heldRun(email, provider, 'daily request cap reached');
     } else {
-      run = await triageEmail(email, provider, { minConfidence, sleep }).catch(() =>
+      run = await triageEmail(email, provider, { minConfidence, sleep, shopInfo }).catch(() =>
         heldRun(email, provider, 'triage failed unexpectedly'),
       );
     }
@@ -91,13 +96,13 @@ export function createApp(options: AppOptions): Server {
       // Its own secret: whatever submits messages must not be able to approve replies.
       if (!hasSecret(req, 'x-approval-secret', approvalSecret)) return send(res, 401, { error: 'wrong or missing secret' });
       if (!drafts) return send(res, 503, { error: 'the database is not configured' });
-      return handleDrafts(req, res, path, drafts, Boolean(sending)).catch((err: Error) => {
+      return handleDrafts(req, res, path, drafts, Boolean(sending), listed).catch((err: Error) => {
         console.error(`draft request failed: ${err.message}`);
         if (!res.headersSent) send(res, 502, { error: 'database unavailable, please retry' });
       });
     }
     if (dashboard && drafts && path.startsWith('/api/')) {
-      return handleApi(req, res, path, dashboard, drafts, sending, now()).catch((err: Error) => {
+      return handleApi(req, res, path, dashboard, drafts, sending, now(), listed).catch((err: Error) => {
         console.error(`dashboard request failed: ${err.message}`);
         if (!res.headersSent) send(res, 502, { error: 'database unavailable, please retry' });
       });

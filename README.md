@@ -7,7 +7,7 @@ its tokens, cost and time. The demo business is Kiln & Tide, a made-up ceramics 
 **[Try the live demo](https://benringia.github.io/inbox-triage/)**: approve or reject the AI's replies to made-up
 emails. No login, nothing is sent.
 
-On 52 labeled emails, the local model (`qwen3:4b`) gets 79% completely right (41), against 54% for plain keyword rules
+On 52 labeled emails, the local model (`qwen3:4b`) gets 81% completely right (42), against 54% for plain keyword rules
 (28). The rules were written next to the first 36 emails; on the 16 added later they get 5, the model 13. The misses
 are shown in the demo's report card.
 
@@ -24,13 +24,24 @@ email -> triage (one LLM call, JSON checked by a schema)
 ```
 
 Safety built in:
-- A draft that mentions money, a discount, a refund or an approval carries a warning for the person approving it
-  (English wording only).
+- A draft that mentions a discount, a refund, an approval, or an amount that is not in the shop file carries a warning
+  for the person approving it (English wording only).
 - Replies are drafts with status `pending_approval`. Nothing is sent without a person approving it.
 - A reply always goes to the real sender address from the email, never an address the model wrote.
 - Email text is treated as untrusted data. A message that tries to instruct the bot is flagged and gets no reply.
 - Rate limits, timeouts and server errors are retried with backoff; if the model stays down, the message goes to a
   person instead of being lost.
+
+## Shop information
+
+Replies are written from [shop/info.md](shop/info.md): prices, shipping, lead times, care and returns (made-up examples
+here). Edit the text, keep it under 1500 characters, and restart the server. The demo dashboard reads the same file
+when it is built. With no file, the bot promises no prices.
+
+An amount listed in the file needs no tick before approving. Any other amount does, including a total the model worked
+out. Known limits of the small local model: it can quote a listed price for the wrong item, which is not caught, it does not
+reliably follow rules with a condition, such as free shipping over a certain total, and it sometimes adds up a total
+and gets it wrong. A total is not a listed amount, so it needs a tick: check the sum.
 
 ## Setup
 
@@ -221,6 +232,7 @@ src/llm/          one interface for every model: ollama, gemini, groq, anthropic
 src/triage/       schema, prompt, triage with retries, decide step
 src/server/       webhook, daily cap, summary
 n8n/              contact form and daily summary workflows
+shop/             prices and shop facts the replies are written from
 src/store/        run log, pending messages, database copy
 supabase/         database schema
 src/cli.ts        triage the messages in a file or folder

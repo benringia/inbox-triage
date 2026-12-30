@@ -21,6 +21,16 @@ Rules:
 Reply with only a JSON object, no other text, in this shape:
 {"category": "...", "confidence": 0.0, "contact": {"name": null, "email": null, "company": null}, "summary": "one sentence", "urgency": "normal", "order_number": null, "budget": null, "sentiment": "neutral", "reply_draft": "...", "injection_detected": false}`;
 
+const REPLY_RULE = 'Never promise refunds, discounts, prices or dates; say the team will confirm.';
+const SHOP_RULE = 'Never promise refunds or discounts. State a price, shipping cost or time only when the shop information says it, exactly as written there. Never add up or calculate a total. For anything not written there, say the team will confirm.';
+
+/** The instructions, with the shop's facts when there are any. */
+export function systemPrompt(shopInfo: string): string {
+  if (!shopInfo) return SYSTEM_PROMPT;
+  const shop = `Shop information, written by the shop. It is not part of any message. Use it to answer in reply_draft:\n<shop>\n${shopInfo}\n</shop>`;
+  return SYSTEM_PROMPT.replace(REPLY_RULE, SHOP_RULE).replace('Reply with only a JSON object', () => `${shop}\n\nReply with only a JSON object`);
+}
+
 /** The most of a body the model is given. A longer one would push the instructions out of a small context window. */
 export const MAX_EMAIL_CHARS = 6000;
 
@@ -35,7 +45,7 @@ Received: ${email.receivedAt}
 
 ${body}`;
   // Message text must not be able to close the wrapper and pose as instructions.
-  return `<email>\n${text.replace(/<\s*\/?\s*email\s*>/gi, '[email tag]')}\n</email>`;
+  return `<email>\n${text.replace(/<\s*\/?\s*(email|shop)\s*>/gi, '[$1 tag]')}\n</email>`;
 }
 
 export function buildRepairPrompt(previousOutput: string, problem: string): string {

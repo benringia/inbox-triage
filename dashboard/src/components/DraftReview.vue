@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue';
 import { checkDraft } from '../../../src/triage/draftCheck.ts';
 import { decideSoon, drafts, flushDecision, live, refreshDrafts, held, sending, source, undo, unsaved, waiting } from '../data/source.ts';
+import { listed } from '../data/shop.ts';
 import type { Draft } from '../data/types.ts';
 import HighlightedText from './HighlightedText.vue';
 
@@ -17,7 +18,7 @@ const body = ref('');
 const checked = ref(false);
 const message = ref('');
 
-const warnings = computed(() => checkDraft(`${props.draft.subject}\n${props.draft.body}`));
+const warnings = computed(() => checkDraft(`${props.draft.subject}\n${props.draft.body}`, listed));
 // Each warning reads "mentions ...", so say the verb once for the whole list.
 const mentioned = computed(() => new Intl.ListFormat('en').format(warnings.value.map((w) => w.replace(/^mentions /, ''))));
 // The newest copy, so a decision made elsewhere shows here too.

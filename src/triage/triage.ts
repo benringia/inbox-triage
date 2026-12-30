@@ -1,8 +1,9 @@
 import { costUsd } from '../llm/pricing.ts';
 import { RetryableError, type CompletionResult, type LLMProvider, type Usage } from '../llm/types.ts';
 import { decideActions, type Action } from './decide.ts';
+import { listedAmounts } from './draftCheck.ts';
 import { looksLikeInjection } from './injection.ts';
-import { buildRepairPrompt, buildUserPrompt, SYSTEM_PROMPT, MAX_EMAIL_CHARS } from './prompt.ts';
+import { buildRepairPrompt, buildUserPrompt, systemPrompt, MAX_EMAIL_CHARS } from './prompt.ts';
 import { TriageSchema, type Email, type Triage } from './schema.ts';
 
 export interface Step {
@@ -33,6 +34,8 @@ export interface TriageRun {
 }
 
 export interface TriageOptions {
+  /** Prices and facts a reply may quote (shop/info.md). */
+  shopInfo?: string;
   minConfidence?: number;
   /** Extra tries after a rate limit, timeout or server error. */
   maxRetries?: number;
@@ -97,6 +100,8 @@ export async function triageEmail(email: Email, provider: LLMProvider, options: 
   const maxRetries = options.maxRetries ?? 2;
   const sleep = options.sleep ?? wait;
   const started = performance.now();
+  const system = systemPrompt(options.shopInfo ?? '');
+  const listed = listedAmounts(options.shopInfo ?? '');
   const steps: Step[] = [];
 
   const run: TriageRun = {
@@ -108,7 +113,7 @@ export async function triageEmail(email: Email, provider: LLMProvider, options: 
     run.status = status;
     run.triage = triage;
     run.reviewReason = reviewReason;
-    run.actions = decideActions(email, triage, reviewReason);
+    run.actions = decideActions(email, triage, reviewReason, listed);
     for (const step of steps) {
       run.usage.inputTokens += step.usage.inputTokens;
       run.usage.outputTokens += step.usage.outputTokens;
@@ -122,7 +127,7 @@ export async function triageEmail(email: Email, provider: LLMProvider, options: 
   const call = async (kind: Step['kind'], user: string): Promise<CompletionResult | { error: string }> => {
     for (let attempt = 1; attempt <= maxRetries + 1; attempt++) {
       try {
-        const result = await provider.complete({ system: SYSTEM_PROMPT, user, json: true });
+        const result = await provider.complete({ system, user, json: true });
         steps.push({ kind, attempt, ms: result.ms, usage: result.usage, ok: true, output: result.text });
         return result;
       } catch (err) {

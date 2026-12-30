@@ -4,6 +4,7 @@ import demo from './demo.json';
 import { createDemoSource } from './demoSource.ts';
 import { createLiveSource, SignedOut, type LoginResult } from './liveSource.ts';
 import type { DataSource, Decision, DemoData, Draft, Run, Unsent } from './types.ts';
+import { listed } from './shop.ts';
 import { notSaved, settleReply } from './unsent.ts';
 
 /** `npm run live`: real data through the server. Anything else is the demo. */
@@ -17,7 +18,7 @@ export const problem = ref('');
 export const unreachable = ref('');
 
 const liveSource = live ? createLiveSource((url, init) => fetch(url, init), () => (session.value = 'out')) : undefined;
-export const source: DataSource = liveSource ?? createDemoSource(demo as unknown as DemoData);
+export const source: DataSource = liveSource ?? createDemoSource(demo as unknown as DemoData, listed);
 
 export const runs = shallowRef<Run[]>([]);
 export const drafts = shallowRef<Draft[]>([]);

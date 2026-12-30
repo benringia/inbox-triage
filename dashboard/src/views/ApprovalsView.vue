@@ -6,6 +6,7 @@ import DraftReview from '../components/DraftReview.vue';
 import UnsentNotice from '../components/UnsentNotice.vue';
 import { fly } from '../effects/fly.ts';
 import { drafts, flushDecision, live, loaded, markSeen, runs, toApprove, waiting } from '../data/source.ts';
+import { listed } from '../data/shop.ts';
 import type { Draft } from '../data/types.ts';
 
 onBeforeUnmount(flushDecision);
@@ -15,7 +16,7 @@ const picked = ref('');
 /** Which way the card leaves: see the transitions in style.css. */
 const move = ref<'swap' | 'sent' | 'binned'>('swap');
 
-const risky = (d: Draft) => checkDraft(`${d.subject}\n${d.body}`).length;
+const risky = (d: Draft) => checkDraft(`${d.subject}\n${d.body}`, listed).length;
 // Riskiest first, skipped ones last. An edited draft keeps its place, so the card does not jump away.
 const queue = computed(() => {
   const rank = (d: Draft) => (skipped.value.includes(d.id) ? -1 - skipped.value.indexOf(d.id) : d.revision > 1 ? Infinity : risky(d));

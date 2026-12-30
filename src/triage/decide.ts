@@ -13,7 +13,7 @@ export type Action =
  * The sender's address comes from the email itself, never from the model's output.
  * Replies are only drafts; a person approves them before anything is sent.
  */
-export function decideActions(email: Email, triage: Triage | null, reviewReason?: string): Action[] {
+export function decideActions(email: Email, triage: Triage | null, reviewReason?: string, listed?: ReadonlySet<string>): Action[] {
   if (!triage) return [{ type: 'flag', reason: `Needs a person: ${reviewReason ?? 'no triage'}` }];
 
   const to = email.from.email;
@@ -21,7 +21,7 @@ export function decideActions(email: Email, triage: Triage | null, reviewReason?
   const replySubject = email.subject.toLowerCase().startsWith('re:') ? email.subject : `Re: ${email.subject}`;
   const draft = (): Action[] =>
     triage.reply_draft
-      ? [{ type: 'draft_reply', to, subject: replySubject, body: triage.reply_draft, warnings: checkDraft(triage.reply_draft), status: 'pending_approval' }]
+      ? [{ type: 'draft_reply', to, subject: replySubject, body: triage.reply_draft, warnings: checkDraft(triage.reply_draft, listed), status: 'pending_approval' }]
       : [];
   const soon = triage.urgency === 'high' ? 'today' : 'tomorrow';
 

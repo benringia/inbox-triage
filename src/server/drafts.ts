@@ -25,9 +25,9 @@ const BODIES = {
 const ACTION_PATH = /^\/drafts\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(approve|reject|edit)$/i;
 
 // Worked out from the text as it is now, so an edit cannot keep a stale all-clear.
-const warningsFor = (draft: DraftRow) => checkDraft(`${draft.subject}\n${draft.body}`);
+const warningsFor = (draft: DraftRow, listed: ReadonlySet<string>) => checkDraft(`${draft.subject}\n${draft.body}`, listed);
 
-const view = (draft: DraftRow) => ({
+const view = (listed: ReadonlySet<string>) => (draft: DraftRow) => ({
   id: draft.id,
   runId: draft.run_id,
   // Messages with no id of their own come from the contact form, where anyone can type any address.
@@ -39,7 +39,7 @@ const view = (draft: DraftRow) => ({
   revision: draft.revision,
   edited: draft.edited_at !== null,
   createdAt: draft.created_at,
-  warnings: warningsFor(draft),
+  warnings: warningsFor(draft, listed),
   category: draft.runs?.category ?? null,
   reviewReason: draft.runs?.review_reason ?? null,
   original: draft.runs?.email ?? null,
@@ -51,15 +51,22 @@ const view = (draft: DraftRow) => ({
 const notPending = { error: 'the draft was already decided or has changed: list it again' };
 
 /** What was decided, for the dashboard. */
-export async function sendHistory(res: ServerResponse, store: DraftStore, sending: boolean): Promise<void> {
-  send(res, 200, { drafts: (await store.listDecided(sending)).map(view) });
+export async function sendHistory(res: ServerResponse, store: DraftStore, sending: boolean, listed: ReadonlySet<string>): Promise<void> {
+  send(res, 200, { drafts: (await store.listDecided(sending)).map(view(listed)) });
 }
 
 /** Routes under /drafts. They record what a person decided; with `queue`, an approval also queues the reply. */
-export async function handleDrafts(req: IncomingMessage, res: ServerResponse, path: string, store: DraftStore, queue: boolean): Promise<void> {
+export async function handleDrafts(
+  req: IncomingMessage,
+  res: ServerResponse,
+  path: string,
+  store: DraftStore,
+  queue: boolean,
+  listed: ReadonlySet<string>,
+): Promise<void> {
   if (path === '/drafts') {
     if (req.method !== 'GET') return send(res, 405, { error: 'use GET' });
-    return send(res, 200, { drafts: (await store.list()).map(view) });
+    return send(res, 200, { drafts: (await store.list()).map(view(listed)) });
   }
 
   const match = path.match(ACTION_PATH);
@@ -81,7 +88,7 @@ export async function handleDrafts(req: IncomingMessage, res: ServerResponse, pa
   if (draft.status !== 'pending_approval') return send(res, 409, notPending);
   if (input.revision !== undefined && input.revision !== draft.revision) return send(res, 409, notPending);
 
-  const warnings = warningsFor(draft);
+  const warnings = warningsFor(draft, listed);
   if (action === 'approve' && warnings.length && !input.confirmWarnings) {
     return send(res, 422, { error: 'check the warnings, then send confirmWarnings: true', warnings });
   }
@@ -91,7 +98,7 @@ export async function handleDrafts(req: IncomingMessage, res: ServerResponse, pa
       ? {
           ...(input.subject !== undefined && { subject: input.subject }),
           ...(input.body !== undefined && { body: input.body }),
-          warnings: warningsFor({ ...draft, subject: input.subject ?? draft.subject, body: input.body ?? draft.body }),
+          warnings: warningsFor({ ...draft, subject: input.subject ?? draft.subject, body: input.body ?? draft.body }, listed),
         }
       : action === 'approve'
         ? { status: 'approved', ...(queue && { send_state: 'queued' }) }
@@ -99,5 +106,5 @@ export async function handleDrafts(req: IncomingMessage, res: ServerResponse, pa
   // The store checks status and revision again, so two requests at once cannot both win.
   const updated = await store.update(id, input.revision, changes);
   if (!updated) return send(res, 409, notPending);
-  return send(res, 200, { draft: view({ ...draft, ...updated }) });
+  return send(res, 200, { draft: view(listed)({ ...draft, ...updated }) });
 }

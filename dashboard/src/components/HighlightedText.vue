@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { findRisks } from '../../../src/triage/draftCheck.ts';
+import { listed } from '../data/shop.ts';
 
 const props = defineProps<{ text: string }>();
 
 const parts = computed(() => {
   const out: { text: string; warning?: string }[] = [];
   let at = 0;
-  for (const risk of findRisks(props.text)) {
+  for (const risk of findRisks(props.text, listed)) {
     out.push({ text: props.text.slice(at, risk.start) }, { text: props.text.slice(risk.start, risk.end), warning: risk.warning });
     at = risk.end;
   }

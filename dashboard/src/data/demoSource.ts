@@ -2,7 +2,7 @@ import { checkDraft } from '../../../src/triage/draftCheck.ts';
 import type { DataSource, Decision, DemoData, Draft } from './types.ts';
 
 /** Made-up data held in memory: a reload puts every draft back. Same approval rules as the server. */
-export function createDemoSource(data: DemoData): DataSource {
+export function createDemoSource(data: DemoData, listed?: ReadonlySet<string>): DataSource {
   const drafts: Draft[] = data.runs.flatMap((run) =>
     run.actions.flatMap((action) =>
       action.type === 'draft_reply'
@@ -35,7 +35,7 @@ export function createDemoSource(data: DemoData): DataSource {
     scores: async () => data.scores,
     approve: async (id, revision, confirmWarnings) =>
       decide(id, revision, (draft) => {
-        if (!confirmWarnings && checkDraft(`${draft.subject}\n${draft.body}`).length) return { ok: false, reason: 'confirm-warnings' };
+        if (!confirmWarnings && checkDraft(`${draft.subject}\n${draft.body}`, listed).length) return { ok: false, reason: 'confirm-warnings' };
         record(draft, 'approved');
       }),
     reject: async (id) =>
