@@ -1,4 +1,4 @@
-import type { DataSource, Decision, Draft, Refusal, Run } from './types.ts';
+import type { DataSource, Decision, Draft, Outbox, Refusal, Run } from './types.ts';
 
 /** The session is gone: show the login screen. */
 export class SignedOut extends Error {}
@@ -8,6 +8,9 @@ export type LoginResult = 'ok' | 'wrong' | 'locked' | 'unavailable';
 export interface LiveSource extends DataSource {
   login(email: string, password: string): Promise<LoginResult>;
   logout(): Promise<void>;
+  outbox(): Promise<Outbox>;
+  /** False when the reply had already changed. */
+  settle(id: string, action: 'cancel' | 'checked'): Promise<boolean>;
 }
 
 const REFUSALS: Record<number, Refusal> = { 400: 'empty', 404: 'not-found', 409: 'stale', 422: 'confirm-warnings' };
@@ -65,6 +68,13 @@ export function createLiveSource(request: typeof fetch, onSignedOut: () => void)
       // 401: the session had already ended.
       if (!res.ok && res.status !== 401) throw new Error(`HTTP ${res.status}`);
       decided.clear();
+    },
+    outbox: () => read<Outbox>('/api/outbox'),
+    settle: async (id, action) => {
+      const res = await signedIn(`/api/outbox/${encodeURIComponent(id)}/${action}`, {});
+      if (res.status === 409) return false;
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return true;
     },
     listRuns: async () => (await read<{ runs: Run[] }>('/api/runs')).runs,
     getRun: async (id) => {

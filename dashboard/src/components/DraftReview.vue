@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue';
 import { checkDraft } from '../../../src/triage/draftCheck.ts';
-import { decideSoon, drafts, flushDecision, live, refreshDrafts, held, source, undo, unsaved, waiting } from '../data/source.ts';
+import { decideSoon, drafts, flushDecision, live, refreshDrafts, held, sending, source, undo, unsaved, waiting } from '../data/source.ts';
 import type { Draft } from '../data/types.ts';
 import HighlightedText from './HighlightedText.vue';
 
@@ -30,6 +30,13 @@ const outcome = computed(() => {
   return newest.value.status === 'pending_approval' ? 'saving' : newest.value.status;
 });
 const outcomeText = { approved: '✓ Reply approved', rejected: '✕ Reply thrown away', saving: 'Saving…' };
+
+// What happens to the decision, in live mode.
+const afterwards = computed(() => {
+  const send = sending.value && outcome.value !== 'rejected';
+  if (undoable.value) return send ? 'Sends after you move on.' : 'Saved when you move on. Nothing is sent.';
+  return send ? 'Queued to send.' : 'Recorded. Nothing was sent.';
+});
 
 // The clicked button is gone, so move focus to what comes next.
 const result = useTemplateRef('result');
@@ -130,6 +137,7 @@ defineExpose({ press });
 
     <template v-else>
       <p class="mb-1 break-all text-sm text-muted">To: <strong class="text-ink">{{ draft.to }}</strong></p>
+      <p v-if="sending && draft.fromForm" class="mb-1 text-sm font-semibold text-warn">This address was typed into the contact form. Nobody has checked it.</p>
       <p class="font-bold"><HighlightedText :text="draft.subject" /></p>
       <p class="mt-2 text-lg leading-relaxed"><HighlightedText :text="draft.body" /></p>
 
@@ -148,13 +156,13 @@ defineExpose({ press });
       </div>
 
       <div v-if="open" class="mt-4 flex flex-wrap gap-3">
-        <button type="button" class="btn btn-primary" :class="{ pop: checked }" :disabled="changed || (warnings.length > 0 && !checked)" :title="warnings.length && !checked ? 'Tick Yes, I checked first' : undefined" @click="approve">Approve reply<kbd>A</kbd></button>
+        <button type="button" class="btn btn-primary" :class="{ pop: checked }" :disabled="changed || (warnings.length > 0 && !checked)" :title="warnings.length && !checked ? 'Tick Yes, I checked first' : undefined" @click="approve">{{ sending ? 'Approve and send' : 'Approve reply' }}<kbd>A</kbd></button>
         <button type="button" class="btn" @click="startEdit">Change it</button>
         <button type="button" class="btn" @click="reject">Don't send<kbd>D</kbd></button>
       </div>
       <div v-else ref="result" class="rise mt-4">
         <p class="chip stamp px-4! py-1.5! text-lg!" :class="outcome === 'rejected' ? 'chip-bad' : 'chip-good'">{{ outcomeText[outcome] }}</p>
-        <p v-if="live" class="mt-2 text-muted">{{ undoable ? 'Saved when you move on. Nothing is sent.' : 'Recorded. Nothing was sent.' }}</p>
+        <p v-if="live" class="mt-2 text-muted">{{ afterwards }}</p>
         <div v-if="undoable" class="mt-4 flex flex-wrap items-center gap-4">
           <slot />
           <button type="button" class="btn" @click="undo">Undo<kbd>U</kbd></button>

@@ -63,3 +63,23 @@ test('logout that the server did not accept is an error; an already lost session
   await fake({ '/api/logout': [200, {}] }).source.logout();
   await fake({ '/api/logout': [401, {}] }).source.logout();
 });
+
+test('the outbox is read, and settling says whether it worked', async () => {
+  const problem = { id: 'd1', to: 'a@b.com', subject: 'Re', problem: 'waiting' };
+  const answers: Record<string, [number, unknown]> = {
+    '/api/outbox': [200, { sending: true, replies: [problem] }],
+    '/api/outbox/d1/cancel': [200, { ok: true }],
+    '/api/outbox/d1/checked': [409, {}],
+  };
+  const { source, sent } = fake(answers);
+  assert.deepEqual(await source.outbox(), { sending: true, replies: [problem] });
+  assert.equal(await source.settle('d1', 'cancel'), true);
+  assert.equal(await source.settle('d1', 'checked'), false);
+  assert.deepEqual(sent.map((s) => s.init.method), ['GET', 'POST', 'POST']);
+});
+
+test('settling after the session ended reports signed out', async () => {
+  const { source, signedOut } = fake({ '/api/outbox/d1/cancel': [401, {}] });
+  await assert.rejects(source.settle('d1', 'cancel'), SignedOut);
+  assert.equal(signedOut(), 1);
+});

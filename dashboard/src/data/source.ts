@@ -3,7 +3,7 @@ import { createDeferred, type Waiting } from './deferred.ts';
 import demo from './demo.json';
 import { createDemoSource } from './demoSource.ts';
 import { createLiveSource, SignedOut, type LoginResult } from './liveSource.ts';
-import type { DataSource, Decision, DemoData, Draft, Run } from './types.ts';
+import type { DataSource, Decision, DemoData, Draft, Run, Unsent } from './types.ts';
 
 /** `npm run live`: real data through the server. Anything else is the demo. */
 export const live = import.meta.env.MODE === 'live';
@@ -22,8 +22,28 @@ export const runs = shallowRef<Run[]>([]);
 export const drafts = shallowRef<Draft[]>([]);
 export const loaded = ref(false);
 
+/** True when approving also sends. Only the server knows, so it is false in the demo. */
+export const sending = ref(false);
+export const unsent = shallowRef<Unsent[]>([]);
+
+const refreshOutbox = async () => {
+  if (!liveSource) return;
+  const outbox = await liveSource.outbox();
+  sending.value = outbox.sending;
+  unsent.value = outbox.replies;
+};
+
 export const refreshDrafts = async () => {
-  drafts.value = await source.listDrafts();
+  [drafts.value] = await Promise.all([source.listDrafts(), refreshOutbox()]);
+};
+
+export const settle = async (id: string, action: 'cancel' | 'checked') => {
+  try {
+    if (!(await liveSource!.settle(id, action))) problem.value = 'That reply had already changed, so nothing was done.';
+    await refreshOutbox();
+  } catch (err) {
+    if (!(err instanceof SignedOut)) problem.value = 'Could not reach the server, so nothing was done.';
+  }
 };
 
 export const refresh = async () => {

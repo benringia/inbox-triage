@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 
 import { checkDraft } from '../../../src/triage/draftCheck.ts';
 import AvatarBadge from '../components/AvatarBadge.vue';
 import DraftReview from '../components/DraftReview.vue';
+import UnsentNotice from '../components/UnsentNotice.vue';
 import { drafts, flushDecision, live, loaded, markSeen, runs, toApprove, waiting } from '../data/source.ts';
 import type { Draft } from '../data/types.ts';
 
@@ -85,6 +86,8 @@ const restart = () => window.location.reload();
   <div>
     <h1 class="text-3xl">Should this reply be sent?</h1>
     <p class="mt-1 text-muted">Read the email, then the AI's reply. The risky ones come first.</p>
+
+    <UnsentNotice />
 
     <div v-if="lost" role="alert" class="panel mt-6 p-8 text-center">
       <p class="text-lg font-semibold">The reply you were looking at was decided somewhere else.</p>

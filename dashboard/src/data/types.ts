@@ -14,6 +14,8 @@ export interface Draft {
   body: string;
   status: 'pending_approval' | 'approved' | 'rejected';
   revision: number;
+  /** Live only: the address was typed into the contact form. */
+  fromForm?: boolean;
   /** The email being answered, sent with live drafts in case its run is not in the list. */
   email?: { from: { name?: string; email: string }; subject: string; body: string };
 }
@@ -38,6 +40,20 @@ export interface DemoData {
 export type Refusal = 'not-found' | 'stale' | 'confirm-warnings' | 'empty';
 
 export type Decision = { ok: true; draft: Draft } | { ok: false; reason: Refusal };
+
+/** A reply that is taking long, or may not have gone out. */
+export interface Unsent {
+  id: string;
+  to: string;
+  subject: string;
+  problem: 'waiting' | 'unconfirmed';
+}
+
+export interface Outbox {
+  /** False when the server is not set up to send. */
+  sending: boolean;
+  replies: Unsent[];
+}
 
 /** What the screens need. The demo implements it in the browser; live mode will call the server. */
 export interface DataSource {

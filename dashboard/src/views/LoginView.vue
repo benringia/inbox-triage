@@ -29,7 +29,7 @@ const submit = async () => {
   <main class="grid min-h-screen place-items-center bg-rail p-4">
     <form class="panel rise grid w-full max-w-sm gap-3 p-7" @submit.prevent="submit">
       <h1 class="text-2xl">Log in to Inbox Triage</h1>
-      <p class="text-muted">Your real inbox. Nothing is sent from here.</p>
+      <p class="text-muted">Your real inbox. Replies are sent only after you approve them.</p>
       <label for="email" class="mt-2 font-semibold">Email</label>
       <input id="email" v-model="email" type="email" class="field" autocomplete="username" required />
       <label for="password" class="font-semibold">Password</label>

@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import LoginView from './views/LoginView.vue';
 import { useRoute } from 'vue-router';
-import { drafts, live, logOut, notice, problem, refresh, session, unreachable, toApprove } from './data/source.ts';
+import { drafts, live, logOut, notice, problem, refresh, sending, session, unreachable, toApprove } from './data/source.ts';
 
 const route = useRoute();
 const main = ref<HTMLElement>();
@@ -12,7 +12,10 @@ const links = [
   { to: '/emails', text: 'All emails', icon: 'M4 6h16v12H4zM4 7l8 6 8-6' },
   ...(live ? [] : [{ to: '/report', text: 'Report card', icon: 'M5 20V10M12 20V4M19 20v-7' }]),
 ];
-const note = live ? 'Live. Approving records your choice; nothing is sent.' : 'Practice demo. Made-up emails, nothing gets sent.';
+const note = computed(() => {
+  if (!live) return 'Practice demo. Made-up emails, nothing gets sent.';
+  return sending.value ? 'Live. Approving sends the reply from your Gmail.' : 'Live. Approving records your choice; nothing is sent.';
+});
 const active = computed(() => links.findIndex((link) => route.path.startsWith(link.to)));
 const done = computed(() => drafts.value.length - toApprove.value.length);
 // The ring's circle has a circumference of 100, so the dash length is the percentage.
