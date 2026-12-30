@@ -32,7 +32,9 @@ export interface OutboxStore {
   move(id: string, from: SendState[], changes: Partial<DraftRow>): Promise<DraftRow | null>;
 }
 
-const COLUMNS = 'id,run_id,to_email,subject,body,status,revision,created_at,edited_at,decided_at,send_state,send_claimed_at,sent_at,runs(category,review_reason,email:run->email)';
+const COLUMNS = 'id,run_id,to_email,subject,body,status,revision,created_at,edited_at,runs(category,review_reason,email:run->email)';
+// Asked for only when sending, so the approval queue works on a database without the sending migration.
+const SEND_COLUMNS = `${COLUMNS},decided_at,send_state,send_claimed_at,sent_at`;
 
 /** Ids go into the query string, so callers must pass only checked UUIDs. */
 export function createDraftStore(url: string, key: string): DraftStore & OutboxStore {
@@ -63,7 +65,7 @@ export function createDraftStore(url: string, key: string): DraftStore & OutboxS
       return patch(`id=eq.${id}&status=eq.pending_approval${atRevision}`, changes);
     },
     listSend: (states) =>
-      request(`status=eq.approved&send_state=in.(${states.join(',')})&select=${COLUMNS}&order=decided_at.asc&limit=100`),
+      request(`status=eq.approved&send_state=in.(${states.join(',')})&select=${SEND_COLUMNS}&order=decided_at.asc&limit=100`),
     move: (id, from, changes) => patch(`id=eq.${id}&send_state=in.(${from.join(',')})`, changes),
   };
 }

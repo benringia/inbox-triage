@@ -93,7 +93,7 @@
         "url": "=http://127.0.0.1:8787/outbox/{{ $('One at a time').item.json.id }}/result",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ sent: Boolean($json.id) && !$json.error }) }}",
+        "jsonBody": "={{ JSON.stringify({ sent: Boolean($json.id) && !$json.error && !$json.raw }) }}",
         "options": {}
       }
     }

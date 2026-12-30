@@ -19,6 +19,8 @@ export function sendSettings(env: NodeJS.ProcessEnv = process.env): Omit<Sending
     throw new Error('SEND_SECRET must be at least 16 characters and differ from the other secrets.');
   }
   const onlyTo = (env.SEND_ONLY_TO ?? '').split(',').map((address) => address.trim().toLowerCase()).filter(Boolean);
+  // A list that was meant to limit sending must never turn into "send to anyone".
+  if (env.SEND_ONLY_TO && !onlyTo.length) throw new Error('SEND_ONLY_TO is set but holds no address.');
   return { secret, onlyTo };
 }
 

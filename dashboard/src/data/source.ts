@@ -4,6 +4,7 @@ import demo from './demo.json';
 import { createDemoSource } from './demoSource.ts';
 import { createLiveSource, SignedOut, type LoginResult } from './liveSource.ts';
 import type { DataSource, Decision, DemoData, Draft, Run, Unsent } from './types.ts';
+import { notSaved, settleReply } from './unsent.ts';
 
 /** `npm run live`: real data through the server. Anything else is the demo. */
 export const live = import.meta.env.MODE === 'live';
@@ -38,12 +39,9 @@ export const refreshDrafts = async () => {
 };
 
 export const settle = async (id: string, action: 'cancel' | 'checked') => {
-  try {
-    if (!(await liveSource!.settle(id, action))) problem.value = 'That reply had already changed, so nothing was done.';
-    await refreshOutbox();
-  } catch (err) {
-    if (!(err instanceof SignedOut)) problem.value = 'Could not reach the server, so nothing was done.';
-  }
+  const message = await settleReply(() => liveSource!.settle(id, action), refreshOutbox);
+  // After a lost session the login screen says what happened.
+  if (message && session.value === 'in') problem.value = message;
 };
 
 export const refresh = async () => {
@@ -102,7 +100,10 @@ export const decideSoon = (draftId: string, message: string, decide: () => Promi
           // A failed reload of the list says nothing about the decision, which is already saved.
           await refreshDrafts().catch(() => {});
         },
-        () => (problem.value = 'Your last decision was not saved. The reply is still waiting.'),
+        async () => {
+          problem.value = notSaved(sending.value);
+          await refreshDrafts().catch(() => {});
+        },
       ),
   });
 

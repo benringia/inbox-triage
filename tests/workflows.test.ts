@@ -142,6 +142,8 @@ test('the send workflow sends the built email and reports whether Gmail took it'
   assert.deepEqual(body(4, { id: '18c2' }), { sent: true });
   assert.deepEqual(body(4, { error: { message: 'no' } }), { sent: false });
   assert.deepEqual(body(4, {}), { sent: false });
+  // A disabled or failed-as-a-whole send step passes the claimed reply through: it has an id too.
+  assert.deepEqual(body(4, { id: 'd1', raw: 'abc', threadId: null }), { sent: false });
   const $ = (name: string) => (assert.equal(name, 'One at a time'), { item: { json: { id: 'd1' } } });
   assert.equal(evaluate(String(nodes[4]!.parameters.url).replace(/^=(.*)\{\{ (.*) \}\}(.*)$/, "={{ '$1' + $2 + '$3' }}"), {}, $), 'http://127.0.0.1:8787/outbox/d1/result');
 });

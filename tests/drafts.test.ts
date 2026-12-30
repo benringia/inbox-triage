@@ -186,3 +186,11 @@ test('the store lists and moves replies by their send state', async (t) => {
   assert.equal(init.method, 'PATCH');
   assert.equal((init.headers as Record<string, string>).prefer, 'return=representation');
 });
+
+test('the approval queue does not ask for the sending columns', async (t) => {
+  const fetchMock = t.mock.method(globalThis, 'fetch', async () => new Response('[]'));
+  const store = createDraftStore('https://x.supabase.co', 'sb_secret_k');
+  await store.list();
+  await store.get(ID);
+  for (const call of fetchMock.mock.calls) assert.doesNotMatch(String(call.arguments[0]), /send_|sent_at|decided_at/);
+});

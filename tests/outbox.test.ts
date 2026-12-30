@@ -222,6 +222,9 @@ test('sending needs its own secret of 16 characters or more', () => {
     assert.throws(() => sendSettings({ ...others, SEND_SECRET }), Error, SEND_SECRET);
   }
   assert.deepEqual(sendSettings({ ...others, SEND_SECRET: SEND }), { secret: SEND, onlyTo: [] });
+  for (const SEND_ONLY_TO of [',', '  ', ' , ']) {
+    assert.throws(() => sendSettings({ ...others, SEND_SECRET: SEND, SEND_ONLY_TO }), Error, `"${SEND_ONLY_TO}"`);
+  }
   assert.deepEqual(sendSettings({ SEND_SECRET: SEND, SEND_ONLY_TO: ' Me@Test.com ,b@x.com,' }), { secret: SEND, onlyTo: ['me@test.com', 'b@x.com'] });
 });
 
