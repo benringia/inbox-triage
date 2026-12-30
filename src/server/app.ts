@@ -12,6 +12,7 @@ import { handleApi, type Dashboard } from './api.ts';
 import { createDailyCap } from './dailyCap.ts';
 import { handleDrafts } from './drafts.ts';
 import { hasSecret, readJson, send } from './httpUtil.ts';
+import { handleOutbox, type Sending } from './outbox.ts';
 import { readRuns, summarize } from './summary.ts';
 
 // Postgres cannot store NUL, so a message holding one could never be copied to the database.
@@ -42,6 +43,8 @@ export interface AppOptions {
   /** The /drafts routes exist only when this is set. */
   approvalSecret?: string;
   drafts?: DraftStore;
+  /** Approved replies are queued, and /outbox exists, only when this is set. */
+  sending?: Sending;
   /** The /api routes for the logged-in dashboard exist only when this and drafts are set. */
   dashboard?: Dashboard;
   now?: () => Date;
@@ -52,7 +55,7 @@ export function createApp(options: AppOptions): Server {
   const { provider, dataDir, minConfidence, sleep } = options;
   const now = options.now ?? (() => new Date());
   const takeSlot = createDailyCap(dataDir, options.dailyCap);
-  const { approvalSecret, drafts, dashboard } = options;
+  const { approvalSecret, drafts, dashboard, sending } = options;
   /** Ids being triaged now: they are not in the log yet. */
   const inFlight = new Set<string>();
 
@@ -88,14 +91,22 @@ export function createApp(options: AppOptions): Server {
       // Its own secret: whatever submits messages must not be able to approve replies.
       if (!hasSecret(req, 'x-approval-secret', approvalSecret)) return send(res, 401, { error: 'wrong or missing secret' });
       if (!drafts) return send(res, 503, { error: 'the database is not configured' });
-      return handleDrafts(req, res, path, drafts).catch((err: Error) => {
+      return handleDrafts(req, res, path, drafts, Boolean(sending)).catch((err: Error) => {
         console.error(`draft request failed: ${err.message}`);
         if (!res.headersSent) send(res, 502, { error: 'database unavailable, please retry' });
       });
     }
     if (dashboard && drafts && path.startsWith('/api/')) {
-      return handleApi(req, res, path, dashboard, drafts).catch((err: Error) => {
+      return handleApi(req, res, path, dashboard, drafts, sending, now()).catch((err: Error) => {
         console.error(`dashboard request failed: ${err.message}`);
+        if (!res.headersSent) send(res, 502, { error: 'database unavailable, please retry' });
+      });
+    }
+    if (sending && path.startsWith('/outbox/')) {
+      // Its own secret: these routes hand out addresses and reply text.
+      if (!hasSecret(req, 'x-send-secret', sending.secret)) return send(res, 401, { error: 'wrong or missing secret' });
+      return handleOutbox(req, res, path, sending, now()).catch((err: Error) => {
+        console.error(`outbox request failed: ${err.message}`);
         if (!res.headersSent) send(res, 502, { error: 'database unavailable, please retry' });
       });
     }

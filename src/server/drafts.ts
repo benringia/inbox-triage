@@ -45,8 +45,8 @@ const view = (draft: DraftRow) => ({
 
 const notPending = { error: 'the draft was already decided or has changed: list it again' };
 
-/** Routes under /drafts. Nothing here sends mail; it records what a person decided. */
-export async function handleDrafts(req: IncomingMessage, res: ServerResponse, path: string, store: DraftStore): Promise<void> {
+/** Routes under /drafts. They record what a person decided; with `queue`, an approval also queues the reply. */
+export async function handleDrafts(req: IncomingMessage, res: ServerResponse, path: string, store: DraftStore, queue: boolean): Promise<void> {
   if (path === '/drafts') {
     if (req.method !== 'GET') return send(res, 405, { error: 'use GET' });
     return send(res, 200, { drafts: (await store.list()).map(view) });
@@ -83,7 +83,9 @@ export async function handleDrafts(req: IncomingMessage, res: ServerResponse, pa
           ...(input.body !== undefined && { body: input.body }),
           warnings: warningsFor({ ...draft, subject: input.subject ?? draft.subject, body: input.body ?? draft.body }),
         }
-      : { status: action === 'approve' ? 'approved' : 'rejected' };
+      : action === 'approve'
+        ? { status: 'approved', ...(queue && { send_state: 'queued' }) }
+        : { status: 'rejected' };
   // The store checks status and revision again, so two requests at once cannot both win.
   const updated = await store.update(id, input.revision, changes);
   if (!updated) return send(res, 409, notPending);

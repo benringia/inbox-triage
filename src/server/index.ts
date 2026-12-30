@@ -5,6 +5,7 @@ import { syncRuns } from '../store/sync.ts';
 import { createRunStore } from '../store/runs.ts';
 import { createApp } from './app.ts';
 import { createAuth, dashboardFromEnv, supabaseSignIn } from './auth.ts';
+import { sendSettings } from './outbox.ts';
 import { recoverPending } from './recover.ts';
 
 try {
@@ -53,6 +54,10 @@ const dashboard = live && {
   runs: createRunStore(live.url, live.key),
 };
 
+const drafts = supabase && createDraftStore(supabase.url, supabase.key);
+const settings = sendSettings();
+const sending = settings && drafts && { ...settings, store: drafts };
+
 const dataDir = 'data/runs';
 const startedAt = new Date().toISOString();
 
@@ -64,12 +69,15 @@ createApp({
   minConfidence,
   save,
   approvalSecret,
-  drafts: supabase && createDraftStore(supabase.url, supabase.key),
+  drafts,
+  sending,
   dashboard,
 }).listen(port, host, () => {
   console.log(`Webhook on http://${host}:${port}/webhook/message with ${provider.name} (${provider.model}), cap ${dailyCap} a day`);
   console.log(approvalSecret ? 'Approval queue on /drafts' : 'Approval queue off: set APPROVAL_SECRET');
   console.log(dashboard ? 'Live dashboard on /api' : 'Live dashboard off: set SUPABASE_PUBLISHABLE_KEY and OWNER_EMAIL');
+  const only = sending?.onlyTo.length ? `, only to ${sending.onlyTo.length} address(es)` : '';
+  console.log(sending ? `Sending on${only}` : 'Sending off: set SEND_SECRET (and the database) to send approved replies');
   // Only once the port is ours: a second copy started by mistake must not touch the first one's messages.
   recoverPending(provider, dataDir, startedAt)
     .then((count) => count && console.log(`Held ${count} unfinished message(s) from before the restart: see the run log.`))

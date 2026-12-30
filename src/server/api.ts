@@ -5,6 +5,7 @@ import type { RunStore } from '../store/runs.ts';
 import { SESSION_SECONDS, type Auth } from './auth.ts';
 import { handleDrafts } from './drafts.ts';
 import { readJson, send } from './httpUtil.ts';
+import type { Sending } from './outbox.ts';
 
 const Credentials = z.object({ email: z.string().max(254), password: z.string().min(1).max(200) });
 const RUN_PATH = /^\/api\/runs\/([\w-]{1,100})$/;
@@ -26,6 +27,8 @@ export async function handleApi(
   path: string,
   { auth, runs }: Dashboard,
   drafts: DraftStore,
+  sending: Sending | undefined,
+  now: Date,
 ): Promise<void> {
   // Another website cannot add this header without a preflight, which is never allowed here.
   if (req.headers['x-dashboard'] !== '1') return send(res, 403, { error: 'dashboard requests only' });
@@ -51,7 +54,7 @@ export async function handleApi(
     res.setHeader('set-cookie', cookie('', 0));
     return send(res, 200, { ok: true });
   }
-  if (path === '/api/drafts' || path.startsWith('/api/drafts/')) return handleDrafts(req, res, path.slice('/api'.length), drafts);
+  if (path === '/api/drafts' || path.startsWith('/api/drafts/')) return handleDrafts(req, res, path.slice('/api'.length), drafts, Boolean(sending));
   if (req.method !== 'GET') return send(res, 405, { error: 'use GET' });
   if (path === '/api/session') return send(res, 200, { ok: true });
   if (path === '/api/runs') return send(res, 200, { runs: await runs.list() });
