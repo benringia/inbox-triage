@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { MockProvider } from '../src/llm/mock.ts';
 import { createApp } from '../src/server/app.ts';
+import { createAuth } from '../src/server/auth.ts';
 import { sendSettings } from '../src/server/outbox.ts';
 import type { DraftRow, DraftStore, OutboxStore, SendState } from '../src/store/drafts.ts';
 
@@ -64,6 +65,10 @@ async function start(t: TestContext, rows: DraftRow[], options: { sending?: bool
     approvalSecret: APPROVAL,
     drafts: store,
     sending: options.sending === false ? undefined : { secret: SEND, onlyTo: options.onlyTo ?? [], store },
+    dashboard: {
+      auth: createAuth({ ownerEmail: 'o@b.com', signIn: async (email) => email }),
+      runs: { list: async () => [], get: async () => null },
+    },
     now: () => NOW,
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -79,7 +84,20 @@ async function start(t: TestContext, rows: DraftRow[], options: { sending?: bool
   const claim = async () => (await post('/outbox/claim')).body.replies as { id: string; raw: string; threadId: string | null }[];
   const approve = (id: string) => post(`/drafts/${id}/approve`, { revision: 1 }, { 'x-approval-secret': APPROVAL });
   const state = (n: number) => rows[n]!.send_state;
-  return { url, post, claim, approve, state };
+  let cookie = '';
+  /** A request from the logged-in dashboard: GET without a body, POST with one. */
+  const owner = async (path: string, body?: unknown, headers: Record<string, string> = { 'x-dashboard': '1' }) => {
+    const res = await fetch(url + path, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { 'content-type': 'application/json', cookie, ...headers },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return { status: res.status, body: await res.json(), setCookie: res.headers.get('set-cookie') };
+  };
+  const login = async () => {
+    cookie = (await owner('/api/login', { email: 'o@b.com', password: 'right' })).setCookie!.split(';')[0]!;
+  };
+  return { url, post, claim, approve, state, owner, login };
 }
 
 const pending = (n: number) => row(n, { status: 'pending_approval', send_state: null, decided_at: null });
@@ -205,4 +223,70 @@ test('sending needs its own secret of 16 characters or more', () => {
   }
   assert.deepEqual(sendSettings({ ...others, SEND_SECRET: SEND }), { secret: SEND, onlyTo: [] });
   assert.deepEqual(sendSettings({ SEND_SECRET: SEND, SEND_ONLY_TO: ' Me@Test.com ,b@x.com,' }), { secret: SEND, onlyTo: ['me@test.com', 'b@x.com'] });
+});
+
+test('the owner routes need the login and the dashboard header', async (t) => {
+  const rows = [row(0, { send_state: 'failed' })];
+  const app = await start(t, rows);
+  assert.equal((await app.owner('/api/outbox')).status, 401);
+  await app.login();
+  assert.equal((await app.owner('/api/outbox', undefined, {})).status, 403);
+  assert.equal((await app.owner(`/api/outbox/${uuid(0)}/checked`, {}, {})).status, 403);
+  assert.equal(app.state(0), 'failed');
+});
+
+test('with sending off the list is empty and says so', async (t) => {
+  const app = await start(t, [row(0, { send_state: 'failed' })], { sending: false });
+  await app.login();
+  assert.deepEqual((await app.owner('/api/outbox')).body, { sending: false, replies: [] });
+});
+
+test('only replies that are stuck or failed are listed', async (t) => {
+  const rows = [
+    row(0, { decided_at: ago(9) }),
+    row(1, { decided_at: ago(11) }),
+    row(2, { send_state: 'sending', send_claimed_at: ago(11) }),
+    row(3, { send_state: 'failed' }),
+    row(4, { send_state: 'sending', send_claimed_at: ago(1) }),
+    row(5, { send_state: 'sent' }),
+    row(6, { send_state: 'checked' }),
+    row(7, { send_state: 'cancelled' }),
+    row(8, { decided_at: ago(25 * 60) }),
+  ];
+  const app = await start(t, rows);
+  await app.login();
+  const { body } = await app.owner('/api/outbox');
+  assert.equal(body.sending, true);
+  assert.deepEqual(
+    body.replies.map((r: { id: string; problem: string }) => [r.id, r.problem]),
+    [[uuid(1), 'waiting'], [uuid(2), 'unconfirmed'], [uuid(3), 'unconfirmed'], [uuid(8), 'unconfirmed']],
+  );
+  assert.deepEqual(body.replies[0], { id: uuid(1), to: 'maya@cafe.com', subject: 'Re: Mugs', problem: 'waiting' });
+  assert.equal(app.state(8), 'failed');
+});
+
+test('the owner can cancel a waiting reply and settle a stuck one, and nothing else', async (t) => {
+  const rows = [
+    row(0),
+    row(1, { send_state: 'failed' }),
+    row(2, { send_state: 'sending', send_claimed_at: ago(11) }),
+    row(3, { send_state: 'sending', send_claimed_at: ago(1) }),
+  ];
+  const app = await start(t, rows);
+  await app.login();
+  const act = async (n: number, action: string) => (await app.owner(`/api/outbox/${uuid(n)}/${action}`, {})).status;
+  assert.equal(await act(3, 'checked'), 409);
+  assert.equal(await act(3, 'cancel'), 409);
+  assert.equal(await act(0, 'checked'), 409);
+  assert.equal(await act(0, 'cancel'), 200);
+  assert.equal(await act(1, 'checked'), 200);
+  assert.equal(await act(2, 'checked'), 200);
+  assert.deepEqual([0, 1, 2, 3].map(app.state), ['cancelled', 'checked', 'checked', 'sending']);
+});
+
+test('a draft says whether it came from the contact form', async (t) => {
+  const app = await start(t, [pending(0), { ...pending(1), run_id: 'web-1' }]);
+  await app.login();
+  const { body } = await app.owner('/api/drafts');
+  assert.deepEqual(body.drafts.map((d: { fromForm: boolean }) => d.fromForm), [false, true]);
 });

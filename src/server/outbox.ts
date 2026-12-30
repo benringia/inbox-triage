@@ -24,6 +24,9 @@ export function sendSettings(env: NodeJS.ProcessEnv = process.env): Omit<Sending
 
 const PER_CLAIM = 5;
 const MAX_WAIT_MS = 24 * 60 * 60_000;
+// Long enough that the workflow, which runs every minute, should have finished.
+const STUCK_MS = 10 * 60_000;
+const OWNER_PATH = /^\/outbox\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(cancel|checked)$/i;
 const Result = z.object({ sent: z.boolean() });
 const RESULT_PATH = /^\/outbox\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/result$/i;
 
@@ -56,6 +59,43 @@ async function claim({ store, onlyTo }: Sending, now: Date) {
     if (await store.move(row.id, ['queued'], { send_state: 'sending', send_claimed_at: now.toISOString() })) replies.push(reply);
   }
   return replies;
+}
+
+const olderThan = (time: string | null | undefined, ms: number, now: Date) => now.getTime() - Date.parse(time ?? '') > ms;
+
+const unconfirmed = (row: DraftRow, now: Date) =>
+  row.send_state === 'failed' || (row.send_state === 'sending' && olderThan(row.send_claimed_at, STUCK_MS, now));
+
+/** What the owner should know about: replies waiting too long, and replies that may not have gone out. */
+async function problems({ store }: Sending, now: Date) {
+  const replies = [];
+  for (let row of await store.listSend(['queued', 'sending', 'failed'])) {
+    if (expired(row, now)) row = (await store.move(row.id, ['queued'], { send_state: 'failed' })) ?? row;
+    const waiting = row.send_state === 'queued' && olderThan(row.decided_at, STUCK_MS, now);
+    if (!waiting && !unconfirmed(row, now)) continue;
+    replies.push({ id: row.id, to: row.to_email, subject: row.subject, problem: waiting ? 'waiting' : 'unconfirmed' });
+  }
+  return replies;
+}
+
+/** Routes under /api/outbox, for the logged-in owner. */
+export async function handleOwnerOutbox(req: IncomingMessage, res: ServerResponse, path: string, sending: Sending | undefined, now: Date): Promise<void> {
+  if (path === '/outbox') {
+    if (req.method !== 'GET') return send(res, 405, { error: 'use GET' });
+    return send(res, 200, { sending: Boolean(sending), replies: sending ? await problems(sending, now) : [] });
+  }
+  const [, id, action] = OWNER_PATH.exec(path) ?? [];
+  if (!sending || !id) return send(res, 404, { error: 'not found' });
+  if (req.method !== 'POST') return send(res, 405, { error: 'use POST' });
+
+  let updated: DraftRow | null = null;
+  if (action!.toLowerCase() === 'cancel') {
+    updated = await sending.store.move(id, ['queued'], { send_state: 'cancelled' });
+  } else {
+    const row = (await sending.store.listSend(['sending', 'failed'])).find((r) => r.id === id);
+    if (row && unconfirmed(row, now)) updated = await sending.store.move(id, [row.send_state!], { send_state: 'checked' });
+  }
+  return updated ? send(res, 200, { ok: true }) : send(res, 409, { error: 'this reply has already changed: list it again' });
 }
 
 /** Routes under /outbox, for the workflow that sends. */
