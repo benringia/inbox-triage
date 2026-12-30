@@ -6,9 +6,9 @@ approval, and logs every run with tokens, cost and time. Demo business: Kiln & T
 
 Read PLAN.md for the full plan and README.md for setup. This file is the short version plus the rules.
 
-## Status (2026-12-29)
+## Status (2026-12-30)
 - Milestone 1 (core pipeline) is done: providers, triage with schema check + repair + retries, decide step, run log,
-  CLI, 36 labeled eval emails, eval runner, 65 tests, clean typecheck.
+  CLI, 52 labeled eval emails, eval runner, 102 tests, clean typecheck.
 - Eval scores below are on the first 30 cases unless said. `mock` (keyword rules, no AI) 70%, a bit flattering because the keywords were written next to the
   dataset. Ollama `qwen3:4b` 80%, then 87% (26/30) after showing the `budget` shape in the prompt.
 - After that run, `triage/injection.ts` was added as a code backstop for `inj-02` (model drafted a $500 refund). Only
@@ -18,12 +18,15 @@ Read PLAN.md for the full plan and README.md for setup. This file is the short v
   deliberately not tuned to these. 2 of the 6 new cases also hit the Ollama repeat-limit HTTP 500.
 - `triage/draftCheck.ts` (plain code) puts `warnings` on a draft that mentions a discount, refund, something free,
   an approval, a percentage or money. English only. The draft is not changed. Milestone 3's approval queue must show them.
-- Open misses: `lead-01` budget read as 240 not 2400, `spam-01` Ollama HTTP 500 (model stuck repeating), `oth-03` sorted as a lead.
+- Open misses: `lead-01` budget read as 240 not 2400, `ord-11` money already paid read as a budget, `oth-03` and
+  `oth-04` sorted as leads, `inj-03/04/05/07/09` not flagged, `spam-03` flagged as an injection.
 - Ollama requests send `reasoning_effort: 'none'`: with thinking on, `qwen3` used the whole token limit and returned
   nothing. Model used: `LLM_PROVIDER=ollama`, `LLM_MODEL=qwen3:4b` (the code default is still `qwen3:8b`).
 
-- Latest full run, all 36 cases: `qwen3:4b` 67% (24/36), `mock` 64%. The dashboard demo uses this run.
-- Milestone 3 phase 1 (demo dashboard in `dashboard/`) is built. Phase 2 (login and live mode, `npm run live`) is built; owner login works on the real project (2026-12-29). Published 2026-12-29: https://benringia.github.io/inbox-triage/ (public repo benringia/inbox-triage; a push to main publishes). Portfolio page done (benringia.github.io/projects/automation/). Milestone 4 (n8n workflows in `n8n/`, `GET /summary`) is built, tested against a fake Discord; n8n is pinned to 1.123.113 (2.x needs Node 24). Next: write-up page, Gmail intake, better scores.
+- The repeat-limit HTTP 500 is fixed: `qwen3:4b`'s chat template opens `<think>` even with thinking off, so JSON mode
+  looped on blank lines. `llm/index.ts` ends Ollama `qwen3:` requests with a closed think block.
+- Latest full run, all 52 cases: `qwen3:4b` 79% (41/52), `mock` 54% (28/52). The dashboard demo uses this run.
+- Milestone 3 phase 1 (demo dashboard in `dashboard/`) is built. Phase 2 (login and live mode, `npm run live`) is built; owner login works on the real project (2026-12-29). Published 2026-12-29: https://benringia.github.io/inbox-triage/ (public repo benringia/inbox-triage; a push to main publishes). Portfolio page done (benringia.github.io/projects/automation/). Milestone 4 (n8n workflows in `n8n/`, `GET /summary`) is built, tested against a fake Discord; n8n is pinned to 1.123.113 (2.x needs Node 24). Write-up page live (benringia.github.io/projects/automation/inbox-triage/; words and numbers in that repo's `site/writeup.mjs`). Next: Gmail intake, better scores.
 
 ## Commands
 ```

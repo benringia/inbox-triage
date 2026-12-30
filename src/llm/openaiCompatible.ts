@@ -12,6 +12,8 @@ export class OpenAICompatibleProvider implements LLMProvider {
     private baseUrl: string,
     private apiKey?: string,
     private extraBody: Record<string, unknown> = {},
+    /** Text the model's reply is taken to start with. */
+    private prefill?: string,
   ) {}
 
   async complete(req: CompletionRequest): Promise<CompletionResult> {
@@ -27,6 +29,7 @@ export class OpenAICompatibleProvider implements LLMProvider {
       messages: [
         { role: 'system', content: req.system },
         { role: 'user', content: req.user },
+        ...(this.prefill ? [{ role: 'assistant', content: this.prefill }] : []),
       ],
       ...(req.json ? { response_format: { type: 'json_object' } } : {}),
     });

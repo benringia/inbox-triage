@@ -7,8 +7,9 @@ its tokens, cost and time. The demo business is Kiln & Tide, a made-up ceramics 
 **[Try the live demo](https://benringia.github.io/inbox-triage/)**: approve or reject the AI's replies to made-up
 emails. No login, nothing is sent.
 
-On 36 labeled emails, the local model (`qwen3:4b`) gets 67% completely right, against 64% for plain keyword rules
-that were written next to the dataset. The misses are shown in the demo's report card.
+On 52 labeled emails, the local model (`qwen3:4b`) gets 79% completely right (41), against 54% for plain keyword rules
+(28). The rules were written next to the first 36 emails; on the 16 added later they get 5, the model 13. The misses
+are shown in the demo's report card.
 
 The plan and milestones are in [PLAN.md](PLAN.md).
 
@@ -40,7 +41,7 @@ npm install
 copy .env.example .env      (on Mac or Linux: cp .env.example .env)
 npm test
 npm run triage              (runs the messages in data/inbox)
-npm run eval                (scores the 36 labeled emails in evals/dataset.json)
+npm run eval                (scores the 52 labeled emails in evals/dataset.json)
 ```
 
 Out of the box it uses `LLM_PROVIDER=mock`: keyword rules, no AI, no cost. That's the baseline the real models have

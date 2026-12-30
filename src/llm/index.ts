@@ -25,9 +25,16 @@ export function createProvider(env: NodeJS.ProcessEnv = process.env): LLMProvide
       return new MockProvider();
     case 'ollama':
       // Thinking off: models like qwen3 otherwise spend the whole token limit reasoning and return no JSON.
-      return new OpenAICompatibleProvider('ollama', model, env.OLLAMA_BASE_URL || 'http://localhost:11434/v1', undefined, {
-        reasoning_effort: 'none',
-      });
+      // qwen3:4b's template opens <think> regardless, and JSON mode then loops on blank lines until Ollama aborts,
+      // so the reply starts with the block already closed.
+      return new OpenAICompatibleProvider(
+        'ollama',
+        model,
+        env.OLLAMA_BASE_URL || 'http://localhost:11434/v1',
+        undefined,
+        { reasoning_effort: 'none' },
+        model.startsWith('qwen3:') ? '<think>\n\n</think>\n\n' : undefined,
+      );
     case 'gemini':
       return new OpenAICompatibleProvider('gemini', model, 'https://generativelanguage.googleapis.com/v1beta/openai', need('GEMINI_API_KEY'));
     case 'groq':
