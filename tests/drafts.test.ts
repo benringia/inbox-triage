@@ -174,3 +174,15 @@ test('the longest reply subject can be sent back unchanged', async (t) => {
   const { call } = await start(t);
   assert.equal((await call(`/drafts/${ID}/edit`, { revision: 1, subject: `Re: ${'x'.repeat(300)}` })).status, 200);
 });
+
+test('the store lists and moves replies by their send state', async (t) => {
+  const fetchMock = t.mock.method(globalThis, 'fetch', async () => new Response('[]'));
+  const store = createDraftStore('https://x.supabase.co', 'sb_secret_k');
+  await store.listSend(['queued', 'sending']);
+  assert.match(String(fetchMock.mock.calls[0].arguments[0]), /status=eq\.approved&send_state=in\.\(queued,sending\)&.*order=decided_at\.asc&limit=100$/);
+  assert.equal(await store.move(ID, ['queued'], { send_state: 'sending' }), null);
+  const [url, init] = fetchMock.mock.calls[1].arguments as [string, RequestInit];
+  assert.ok(url.endsWith(`id=eq.${ID}&send_state=in.(queued)`), url);
+  assert.equal(init.method, 'PATCH');
+  assert.equal((init.headers as Record<string, string>).prefer, 'return=representation');
+});

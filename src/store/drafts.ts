@@ -1,3 +1,5 @@
+export type SendState = 'queued' | 'sending' | 'sent' | 'failed' | 'checked' | 'cancelled';
+
 export interface DraftRow {
   id: string;
   run_id?: string;
@@ -9,7 +11,11 @@ export interface DraftRow {
   created_at: string;
   edited_at: string | null;
   warnings?: string[];
-  runs?: { category: string | null; review_reason: string | null; email: { from: unknown; subject: string; body: string } };
+  decided_at?: string | null;
+  send_state?: SendState | null;
+  send_claimed_at?: string | null;
+  sent_at?: string | null;
+  runs?: { category: string | null; review_reason: string | null; email: { from: unknown; subject: string; body: string; gmailThreadId?: string; messageIdHeader?: string } };
 }
 
 export interface DraftStore {
@@ -19,10 +25,17 @@ export interface DraftStore {
   update(id: string, revision: number | undefined, changes: Partial<DraftRow>): Promise<DraftRow | null>;
 }
 
-const COLUMNS = 'id,run_id,to_email,subject,body,status,revision,created_at,edited_at,runs(category,review_reason,email:run->email)';
+export interface OutboxStore {
+  /** Approved drafts in these states, oldest decision first, at most 100. */
+  listSend(states: SendState[]): Promise<DraftRow[]>;
+  /** Changes a draft only if it is still in one of `from`. Null when it was not. */
+  move(id: string, from: SendState[], changes: Partial<DraftRow>): Promise<DraftRow | null>;
+}
+
+const COLUMNS = 'id,run_id,to_email,subject,body,status,revision,created_at,edited_at,decided_at,send_state,send_claimed_at,sent_at,runs(category,review_reason,email:run->email)';
 
 /** Ids go into the query string, so callers must pass only checked UUIDs. */
-export function createDraftStore(url: string, key: string): DraftStore {
+export function createDraftStore(url: string, key: string): DraftStore & OutboxStore {
   const table = `${url.replace(/\/+$/, '')}/rest/v1/drafts`;
 
   const request = async (query: string, init: RequestInit = {}): Promise<DraftRow[]> => {
@@ -37,17 +50,20 @@ export function createDraftStore(url: string, key: string): DraftStore {
     return JSON.parse(text);
   };
 
+  const patch = async (query: string, changes: Partial<DraftRow>) => {
+    const rows = await request(query, { method: 'PATCH', headers: { prefer: 'return=representation' }, body: JSON.stringify(changes) });
+    return rows[0] ?? null;
+  };
+
   return {
     list: () => request(`status=eq.pending_approval&select=${COLUMNS}&order=created_at.asc&limit=100`),
     get: async (id) => (await request(`id=eq.${id}&select=${COLUMNS}`))[0] ?? null,
-    update: async (id, revision, changes) => {
+    update: (id, revision, changes) => {
       const atRevision = revision === undefined ? '' : `&revision=eq.${revision}`;
-      const rows = await request(`id=eq.${id}&status=eq.pending_approval${atRevision}`, {
-        method: 'PATCH',
-        headers: { prefer: 'return=representation' },
-        body: JSON.stringify(changes),
-      });
-      return rows[0] ?? null;
+      return patch(`id=eq.${id}&status=eq.pending_approval${atRevision}`, changes);
     },
+    listSend: (states) =>
+      request(`status=eq.approved&send_state=in.(${states.join(',')})&select=${COLUMNS}&order=decided_at.asc&limit=100`),
+    move: (id, from, changes) => patch(`id=eq.${id}&send_state=in.(${from.join(',')})`, changes),
   };
 }
