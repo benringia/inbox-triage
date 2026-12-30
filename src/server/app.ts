@@ -1,10 +1,10 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { z } from 'zod';
 import type { LLMProvider } from '../llm/types.ts';
 import { clearPending, savePending } from '../store/pending.ts';
 import type { DraftStore } from '../store/drafts.ts';
-import { logRun, prepareLog } from '../store/runLog.ts';
+import { isLogged, logRun, prepareLog } from '../store/runLog.ts';
 import type { SaveRun } from '../store/supabase.ts';
 import type { Email } from '../triage/schema.ts';
 import { heldRun, triageEmail, type TriageRun } from '../triage/triage.ts';
@@ -21,6 +21,8 @@ const text = z.string().transform((value) => value.replaceAll('\u0000', ''));
 const oneLine = (max: number) => text.pipe(z.string().max(max).regex(/^[^\r\n]*$/, 'must be one line'));
 
 const MessageSchema = z.object({
+  /** The sender's own id for the message, such as Gmail's. A repeat of it is not triaged again. */
+  messageId: oneLine(300).optional(),
   from: z.object({ name: oneLine(200).optional(), email: z.email().max(254) }),
   subject: oneLine(300).default(''),
   body: text.pipe(z.string().trim().min(1)),
@@ -48,6 +50,34 @@ export function createApp(options: AppOptions): Server {
   const now = options.now ?? (() => new Date());
   const takeSlot = createDailyCap(dataDir, options.dailyCap);
   const { approvalSecret, drafts, dashboard } = options;
+  /** Ids being triaged now: they are not in the log yet. */
+  const inFlight = new Set<string>();
+
+  /** Saves, triages and logs one valid message, and answers the request. */
+  const accept = async (res: ServerResponse, id: string, message: Pick<Email, 'from' | 'subject' | 'body'>): Promise<void> => {
+    const received = now();
+    const email: Email = { id, ...message, receivedAt: received.toISOString() };
+    // Before the cap: if the run cannot be saved, retries must not use up slots or model calls.
+    await prepareLog(email.receivedAt, dataDir);
+    // On disk before the slow part, so a restart mid-triage cannot lose it.
+    await savePending(email, dataDir);
+    const allowed = await takeSlot(email.receivedAt.slice(0, 10));
+    let run: TriageRun;
+    if (!allowed) {
+      run = heldRun(email, provider, 'daily request cap reached');
+    } else {
+      run = await triageEmail(email, provider, { minConfidence, sleep }).catch(() =>
+        heldRun(email, provider, 'triage failed unexpectedly'),
+      );
+    }
+
+    await logRun(run, dataDir);
+    // The run is saved, so a failed cleanup must not turn into an error for the caller.
+    await clearPending(email.id, dataDir).catch((err: Error) => console.error(`could not clear pending: ${err.message}`));
+    // Not awaited: the run is already logged, and a slow database must not slow the caller.
+    options.save?.(run).catch((err: Error) => console.error(`could not copy to database, run npm run sync: ${err.message}`));
+    send(res, allowed ? 200 : 202, run);
+  };
 
   const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const path = req.url?.split('?')[0] ?? '';
@@ -84,28 +114,20 @@ export function createApp(options: AppOptions): Server {
       return send(res, 400, { error: 'invalid message', problems });
     }
 
-    const received = now();
-    const email: Email = { id: `web-${randomUUID()}`, ...parsed.data, receivedAt: received.toISOString() };
-    // Before the cap: if the run cannot be saved, retries must not use up slots or model calls.
-    await prepareLog(email.receivedAt, dataDir);
-    // On disk before the slow part, so a restart mid-triage cannot lose it.
-    await savePending(email, dataDir);
-    const allowed = await takeSlot(email.receivedAt.slice(0, 10));
-    let run: TriageRun;
-    if (!allowed) {
-      run = heldRun(email, provider, 'daily request cap reached');
-    } else {
-      run = await triageEmail(email, provider, { minConfidence, sleep }).catch(() =>
-        heldRun(email, provider, 'triage failed unexpectedly'),
-      );
+    const { messageId, ...message } = parsed.data;
+    const id = messageId
+      ? `msg-${createHash('sha256').update(messageId).digest('hex').slice(0, 32)}`
+      : `web-${randomUUID()}`;
+    if (!messageId) return accept(res, id, message);
+    const repeat = () => send(res, 200, { duplicate: true, emailId: id });
+    if (inFlight.has(id)) return repeat();
+    inFlight.add(id);
+    try {
+      if (await isLogged(id, dataDir)) return repeat();
+      await accept(res, id, message);
+    } finally {
+      inFlight.delete(id);
     }
-
-    await logRun(run, dataDir);
-    // The run is saved, so a failed cleanup must not turn into an error for the caller.
-    await clearPending(email.id, dataDir).catch((err: Error) => console.error(`could not clear pending: ${err.message}`));
-    // Not awaited: the run is already logged, and a slow database must not slow the caller.
-    options.save?.(run).catch((err: Error) => console.error(`could not copy to database, run npm run sync: ${err.message}`));
-    send(res, allowed ? 200 : 202, run);
   };
 
   return createServer((req, res) => {

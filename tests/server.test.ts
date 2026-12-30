@@ -147,3 +147,36 @@ test('NUL characters are removed, since the database cannot store them', async (
   const run = await (await app.post({ from: { name: 'M\u0000', email: 'a@b.com' }, subject: 'S\u0000', body: 'Hi\u0000 there' })).json();
   assert.deepEqual([run.email.from.name, run.email.subject, run.email.body], ['M', 'S', 'Hi there']);
 });
+
+test('a message with a messageId is triaged once, however often it arrives', async (t) => {
+  const app = await start(t, { dailyCap: 1 });
+  const first = await (await app.post({ ...message, messageId: '18c2f0a9b1' })).json();
+  assert.match(first.emailId, /^msg-[0-9a-f]{32}$/);
+  const again = await app.post({ ...message, messageId: '18c2f0a9b1' });
+  assert.equal(again.status, 200);
+  assert.deepEqual(await again.json(), { duplicate: true, emailId: first.emailId });
+  assert.equal(app.provider.calls, 1);
+  assert.equal((await app.logged()).length, 1);
+});
+
+test('a repeat is still known after a restart', async (t) => {
+  const before = await start(t);
+  await before.post({ ...message, messageId: 'abc' });
+  const after = await start(t, { dataDir: before.dataDir });
+  assert.equal((await (await after.post({ ...message, messageId: 'abc' })).json()).duplicate, true);
+  assert.equal(after.provider.calls, 0);
+});
+
+test('two copies arriving together are triaged once', async (t) => {
+  const app = await start(t);
+  const bodies = await Promise.all([1, 2].map(async () => (await app.post({ ...message, messageId: 'same' })).json()));
+  assert.equal(bodies.filter((body) => body.duplicate).length, 1);
+  assert.equal(app.provider.calls, 1);
+});
+
+test('messages without a messageId are never treated as repeats', async (t) => {
+  const app = await start(t);
+  await app.post(message);
+  await app.post(message);
+  assert.equal(app.provider.calls, 2);
+});

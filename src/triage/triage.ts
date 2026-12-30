@@ -2,7 +2,7 @@ import { costUsd } from '../llm/pricing.ts';
 import { RetryableError, type CompletionResult, type LLMProvider, type Usage } from '../llm/types.ts';
 import { decideActions, type Action } from './decide.ts';
 import { looksLikeInjection } from './injection.ts';
-import { buildRepairPrompt, buildUserPrompt, SYSTEM_PROMPT } from './prompt.ts';
+import { buildRepairPrompt, buildUserPrompt, SYSTEM_PROMPT, MAX_EMAIL_CHARS } from './prompt.ts';
 import { TriageSchema, type Email, type Triage } from './schema.ts';
 
 export interface Step {
@@ -149,8 +149,10 @@ export async function triageEmail(email: Email, provider: LLMProvider, options: 
   }
 
   const triage = { ...parsed.triage, injection_detected: parsed.triage.injection_detected || looksLikeInjection(email) };
-  if (triage.confidence < minConfidence) {
-    return finish('needs_review', triage, `low confidence (${triage.confidence.toFixed(2)})`);
-  }
+  const reasons = [
+    ...(triage.confidence < minConfidence ? [`low confidence (${triage.confidence.toFixed(2)})`] : []),
+    ...(email.body.length > MAX_EMAIL_CHARS ? [`long email: the AI read only the first ${MAX_EMAIL_CHARS} characters`] : []),
+  ];
+  if (reasons.length) return finish('needs_review', triage, reasons.join('; '));
   return finish('handled', triage);
 }

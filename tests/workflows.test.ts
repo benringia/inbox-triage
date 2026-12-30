@@ -13,7 +13,7 @@ const load = (file: string) => {
   return { text, flow: JSON.parse(text) as { nodes: Node[]; connections: Record<string, { main: { node: string }[][] }> } };
 };
 
-const FILES = ['contact-form.json', 'daily-summary.json'];
+const FILES = ['contact-form.json', 'daily-summary.json', 'gmail-intake.json'];
 const typeOf = (name: string) => name.split('.').pop();
 
 test('the workflow files hold no secrets and no Discord address', () => {
@@ -55,4 +55,43 @@ test('the daily summary reads /summary at 9:00 and posts its message to Discord'
   assert.equal(request!.genericAuthType, 'httpHeaderAuth');
   assert.equal(discord!.authentication, 'webhook');
   assert.equal(discord!.content, '={{ $json.message }}');
+});
+
+/** Runs the request body expression the way n8n would, with a made-up Gmail trigger item. */
+const gmailBody = ($json: unknown) => {
+  const expression = String(load('gmail-intake.json').flow.nodes[1]!.parameters.jsonBody);
+  assert.match(expression, /^=\{\{.*\}\}$/s);
+  return JSON.parse(new Function('$json', `return ${expression.slice(3, -2)}`)($json) as string);
+};
+
+test('the Gmail workflow reads the inbox and posts to the webhook with a credential and retries', () => {
+  const { flow } = load('gmail-intake.json');
+  assert.deepEqual(flow.nodes.map((node) => typeOf(node.type)), ['gmailTrigger', 'httpRequest']);
+  const [trigger, request] = flow.nodes;
+  assert.equal(trigger!.parameters.simple, false);
+  assert.deepEqual(trigger!.parameters.filters, { labelIds: ['INBOX'], readStatus: 'both' });
+  assert.equal(request!.parameters.url, 'http://127.0.0.1:8787/webhook/message');
+  assert.equal(request!.parameters.genericAuthType, 'httpHeaderAuth');
+  assert.equal((request as unknown as { retryOnFail: boolean }).retryOnFail, true);
+});
+
+test('the Gmail workflow sends a message the webhook accepts', () => {
+  const sent = gmailBody({
+    id: '18c2f0a9b1',
+    subject: `Hello\r\nthere ${'s'.repeat(400)}`,
+    text: `  ${'b'.repeat(9000)}  `,
+    from: { value: [{ address: 'maya@cafe.com', name: 'Maya\nTorres' }] },
+  });
+  assert.equal(sent.messageId, '18c2f0a9b1');
+  assert.deepEqual(sent.from, { name: 'Maya Torres', email: 'maya@cafe.com' });
+  assert.equal(sent.subject.length, 300);
+  assert.ok(!/[\r\n]/.test(sent.subject));
+  assert.equal(sent.body.length, 8000);
+});
+
+test('an email with no text or subject is still sent', () => {
+  const sent = gmailBody({ id: '1', from: { value: [{ address: 'a@b.co' }] } });
+  assert.equal(sent.body, '(no text in this email)');
+  assert.equal(sent.subject, '');
+  assert.equal(sent.from.name, '');
 });

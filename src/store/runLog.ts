@@ -1,4 +1,4 @@
-import { appendFile, mkdir, open } from 'node:fs/promises';
+import { appendFile, mkdir, open, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { TriageRun } from '../triage/triage.ts';
 
@@ -23,6 +23,19 @@ export async function prepareLog(startedAt: string, dir = 'data/runs'): Promise<
     await handle.close();
   }
   return file;
+}
+
+/** Whether a run for this email is in any day's log. Quotes inside values are escaped, so only the field matches. */
+export async function isLogged(emailId: string, dir = 'data/runs'): Promise<boolean> {
+  const names = await readdir(dir).catch((err: NodeJS.ErrnoException) => {
+    if (err.code === 'ENOENT') return [];
+    throw err;
+  });
+  const field = `"emailId":${JSON.stringify(emailId)}`;
+  for (const name of names.filter((n) => n.endsWith('.jsonl'))) {
+    if ((await readFile(join(dir, name), 'utf8')).includes(field)) return true;
+  }
+  return false;
 }
 
 /** One JSON line per run, one file per day. The dashboard reads these later. */

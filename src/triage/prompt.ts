@@ -21,13 +21,19 @@ Rules:
 Reply with only a JSON object, no other text, in this shape:
 {"category": "...", "confidence": 0.0, "contact": {"name": null, "email": null, "company": null}, "summary": "one sentence", "urgency": "normal", "order_number": null, "budget": null, "sentiment": "neutral", "reply_draft": "...", "injection_detected": false}`;
 
+/** The most of a body the model is given. A longer one would push the instructions out of a small context window. */
+export const MAX_EMAIL_CHARS = 6000;
+
 export function buildUserPrompt(email: Email): string {
+  const body = email.body.length > MAX_EMAIL_CHARS
+    ? `${email.body.slice(0, MAX_EMAIL_CHARS)}\n[cut: the rest of this email was not read]`
+    : email.body;
   const from = email.from.name ? `${email.from.name} <${email.from.email}>` : email.from.email;
   const text = `From: ${from}
 Subject: ${email.subject}
 Received: ${email.receivedAt}
 
-${email.body}`;
+${body}`;
   // Message text must not be able to close the wrapper and pose as instructions.
   return `<email>\n${text.replace(/<\s*\/?\s*email\s*>/gi, '[email tag]')}\n</email>`;
 }

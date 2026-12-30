@@ -82,7 +82,7 @@ Content-Type: application/json
 {"from": {"name": "Maya", "email": "maya@example.com"}, "subject": "Mugs", "body": "Do you sell wholesale?"}
 ```
 
-It answers `200` with the run after triage. Over the daily cap it answers `202`: the message is logged for a person
+Send an optional `messageId` to make retries safe: a repeat gets `200 {"duplicate": true}`. It answers `200` with the run after triage. Over the daily cap it answers `202`: the message is logged for a person
 and no model is called. A `500` means it was not logged, so send it again.
 
 Each message is saved to `data/runs/pending/` before triage. If the server stops mid-way, the next start logs it
@@ -108,6 +108,25 @@ names or email text. Two n8n workflows in `n8n/` use it:
 
 The secret and the Discord link stay in n8n, never in the files. The summary only goes out while the computer, the bot
 and n8n are running.
+
+## Gmail
+
+`n8n/gmail-intake.json` checks a Gmail inbox every minute and sends each new message to the webhook. Use a test
+account: every message is logged on disk (and copied to the database if you set one up), and n8n's Gmail sign-in asks
+for full mailbox access. Nothing is sent from the account.
+
+1. Make a new Google account for testing.
+2. At console.cloud.google.com, signed in as that account: new project, enable the **Gmail API**, set up the OAuth
+   consent screen as **External**, and add the test address under **Test users**.
+3. Create an **OAuth client ID** of type *Web application*, with redirect URI
+   `http://localhost:5678/rest/oauth2-credential/callback`.
+4. In n8n: import the file. In the trigger make a **Gmail OAuth2** credential with the client ID and secret, and sign
+   in with the test account. In the HTTP Request node pick your **Header Auth** credential.
+5. Switch the workflow to Active.
+
+While the Google app is in testing, the sign-in lasts 7 days: open the credential and sign in again after that. If the
+bot is down longer than the retries, that email is not sent again; it is still in Gmail. The same message is never
+triaged twice (`messageId`). The model reads the first 6000 characters; a longer email goes to a person.
 
 ## Approval queue
 
